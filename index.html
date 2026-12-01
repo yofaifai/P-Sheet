@@ -284,7 +284,7 @@
 
       <!-- 每班機獨立增刪 Option 區 -->
       <div id="admin-options-container" class="edit-options-box" style="display:none;">
-        <div style="font-size:13px; font-weight:600; margin-bottom:6px;">各航班 Protection Options 管理（括號為 F/J/W/Y 轉機人數；粗體＝原有 Copy 選項，斜體＝網上／額外選項）：</div>
+        <div style="font-size:13px; font-weight:600; margin-bottom:6px;">各航班 Protection Options 管理（括號為 FCL/CCL/PEY/YCL 轉機人數；粗體＝原有 Copy 選項，斜體＝網上／額外選項）：</div>
         <div id="admin-options-list"></div>
       </div>
     </div>
@@ -505,7 +505,7 @@
             group.optionMap.set(optSig, newOpt);
             group.options.push(newOpt);
           }
-          // 累計該 Protection Option 的各艙等轉機人數 (以首段保護航班或原訂艙等計入)
+          // 累計該 Protection Option 的各艙等轉機人數 (FCL/CCL/PEY/YCL)
           const optCabin = mapCabin(toSegs[0].cls || connSeg.cls);
           group.optionMap.get(optSig).counts[optCabin] += 1;
         }
@@ -559,7 +559,7 @@
           ${optsHtml}
           <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
             <input type="text" id="add-opt-${gIdx}" style="max-width:300px; padding:4px 8px; font-size:12px;" placeholder="加額外選項例: CX713/01 BKK 1215-1420" />
-            <input type="text" id="add-pax-${gIdx}" style="max-width:105px; padding:4px 8px; font-size:12px;" placeholder="F/J/W/Y 例 0/0/0/1" />
+            <input type="text" id="add-pax-${gIdx}" style="max-width:110px; padding:4px 8px; font-size:12px;" placeholder="F/J/W/Y 例 0/0/0/1" />
             <select id="add-type-${gIdx}" style="font-size:12px; padding:4px;">
               <option value="Next CX Direct">下一班 CX 直航（斜體後排）</option>
               <option value="Fastest oneworld">最快 oneworld（斜體後排）</option>
@@ -773,7 +773,7 @@
             </tr>`;
           });
 
-          // 每個 Protection Option 之間及最後一個 Option 之後保留 2 行空白格
+          // 每個 Protection Flight 之間及最後一個 Option 之後保留 2 列空白
           const isLastOptOfGroup = (optIdx === opts.length - 1);
           rowsHtml += `<tr>${emptyCellsHtml}</tr>`;
           rowsHtml += `<tr class="${isLastOptOfGroup ? "conn-divider" : ""}">${emptyCellsHtml}</tr>`;
