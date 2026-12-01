@@ -3,63 +3,705 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Protection Sheet Tool</title>
+  <title>Online Protection Record Sheet Generator</title>
   <style>
-    body { font-family: Arial, sans-serif; margin: 24px; background: #f7f7f7; }
-    .card { max-width: 900px; margin: auto; background: #fff; padding: 24px; border-radius: 8px; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Courier New", Courier, monospace, Arial, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f0f2f5;
+      color: #000;
+    }
+    .panel {
+      max-width: 960px;
+      margin: 0 auto 20px auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
     #app { display: none; }
-    .footer-note { margin-top: 24px; text-align: right; font-size: 12px; color: #555; }
+    textarea, input[type="text"], input[type="password"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 13px;
+    }
+    textarea { font-family: "Courier New", monospace; }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .btn {
+      background: #006564;
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn:hover { background: #004d4c; }
+    .btn-secondary { background: #4a5568; }
+    .btn-outline {
+      background: #fff;
+      color: #006564;
+      border: 1px solid #006564;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    /* A4 Sheet Layout */
+    .sheet-wrapper {
+      max-width: 960px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 18px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .sheet {
+      width: 100%;
+      border: 2px solid #000;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .sheet-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      border-bottom: 1.5px solid #000;
+      font-weight: bold;
+      font-size: 14px;
+    }
+    .sheet-meta {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr 1fr 1.2fr;
+      padding: 5px 10px;
+      border-bottom: 2px solid #000;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    table.main-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    table.main-table th, table.main-table td {
+      border: 1px solid #000;
+      padding: 4px 5px;
+      vertical-align: top;
+      word-wrap: break-word;
+    }
+    table.main-table th {
+      text-align: center;
+      font-weight: bold;
+      font-size: 11px;
+      background: #fafafa;
+      border-bottom: 1.5px solid #000;
+    }
+    .col-conn { width: 8%; text-align: center; font-weight: bold; }
+    .col-std  { width: 6%; text-align: center; }
+    .col-dstn { width: 6%; text-align: center; font-weight: bold; }
+    .col-cls  { width: 4.5%; text-align: center; }
+    .col-prot { width: 53%; padding: 0 !important; }
+
+    .opt-block {
+      padding: 5px 8px;
+      border-bottom: 1px solid #000;
+    }
+    .opt-block:last-child { border-bottom: none; }
+    .opt-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2px;
+    }
+    .opt-line:last-child { margin-bottom: 0; }
+    .opt-left {
+      display: flex;
+      gap: 12px;
+      font-weight: bold;
+    }
+    .opt-flt { width: 82px; display: inline-block; }
+    .opt-dst { width: 38px; display: inline-block; }
+    .opt-tim { width: 115px; display: inline-block; }
+    .opt-tag {
+      font-size: 10px;
+      color: #444;
+      font-weight: normal;
+      margin-left: 4px;
+    }
+    .opt-paren {
+      font-weight: bold;
+      letter-spacing: 1px;
+      white-space: nowrap;
+    }
+    .conn-divider td {
+      border-bottom: 2px solid #000 !important;
+    }
+
+    .sheet-footer {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      border-top: 1.5px solid #000;
+      min-height: 110px;
+    }
+    .remark-box {
+      border-right: 1.5px solid #000;
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+    }
+    .remark-title { font-weight: bold; margin-bottom: 4px; }
+    .remark-content {
+      flex: 1;
+      white-space: pre-wrap;
+      font-size: 12px;
+    }
+    .sign-box {
+      padding: 6px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .sign-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+      font-size: 12px;
+    }
+    .sign-line {
+      border-bottom: 1px solid #000;
+      min-width: 140px;
+      text-align: center;
+      display: inline-block;
+    }
+    .disclaimer {
+      text-align: right;
+      font-size: 11px;
+      font-weight: bold;
+      margin-top: 8px;
+    }
+
+    .edit-options-box {
+      margin-top: 12px;
+      padding: 10px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+    }
+    .flight-admin-card {
+      border-bottom: 1px solid #e2e8f0;
+      padding: 8px 0;
+    }
+    .flight-admin-card:last-child { border-bottom: none; }
+
     @media print {
+      body { background: #fff; padding: 0; margin: 0; }
       #lock-screen, .no-print { display: none !important; }
-      body { background: #fff; margin: 0; }
-      .card { box-shadow: none; max-width: 100%; }
+      .sheet-wrapper { box-shadow: none; padding: 0; max-width: 100%; }
+      @page { size: A4 portrait; margin: 10mm; }
     }
   </style>
 </head>
 <body>
-  <div id="lock-screen" class="card">
-    <h2>請輸入密碼</h2>
-    <input type="password" id="pwd-input" placeholder="輸入密碼" />
-    <button onclick="unlock()">進入</button>
-    <p id="pwd-msg" style="color:red;"></p>
+
+  <!-- 密碼鎖 -->
+  <div id="lock-screen" class="panel" style="max-width:400px; margin-top:60px;">
+    <h3 style="margin-top:0;">請輸入密碼進入系統</h3>
+    <input type="password" id="pwd-input" placeholder="Password" onkeydown="if(event.key==='Enter') unlock()" />
+    <div style="margin-top:12px;">
+      <button class="btn" onclick="unlock()">進入</button>
+    </div>
+    <p id="pwd-msg" style="color:#dc2626; font-size:13px; margin-bottom:0;"></p>
   </div>
 
-  <div id="app" class="card">
-    <div class="no-print">
-      <h2>ONLINE PROTECTION RECORD SHEET（草稿版）</h2>
-      <p>貼上 Input 資料（A–E 欄）：</p>
-      <textarea id="raw-input" rows="6" style="width:100%;" placeholder="例如：CX617  2215  BKK ..."></textarea>
-      <br /><br />
-      <button onclick="window.print()">匯出 / 列印 PDF</button>
+  <!-- 主操作區 -->
+  <div id="app">
+    <div class="panel no-print">
+      <h2 style="margin-top:0;">ONLINE PROTECTION RECORD SHEET 自動整理工具</h2>
+      <label style="font-size:13px; font-weight:600;">1. 從 Excel「PPM and P Sheet Input」複製 A–E 欄貼喺下面：</label>
+      <textarea id="raw-input" rows="8" placeholder="直接貼上 RLOC / Last Name / First Name / From Flights / To Flights ..."></textarea>
+
+      <div class="grid-4">
+        <div>
+          <label style="font-size:12px;">INBOUND FLIGHT</label>
+          <input type="text" id="meta-flight" placeholder="例如 CX252" oninput="renderSheet()" />
+        </div>
+        <div>
+          <label style="font-size:12px;">STA</label>
+          <input type="text" id="meta-sta" placeholder="例如 0730" oninput="renderSheet()" />
+        </div>
+        <div>
+          <label style="font-size:12px;">ETA (FR24 / MVT)</label>
+          <input type="text" id="meta-eta" placeholder="例如 0815" oninput="renderSheet()" />
+        </div>
+        <div>
+          <label style="font-size:12px;">DATE</label>
+          <input type="text" id="meta-date" placeholder="例如 01 DEC" oninput="renderSheet()" />
+        </div>
+        <div>
+          <label style="font-size:12px;">PAGE</label>
+          <input type="text" id="meta-page" value="ONE" oninput="renderSheet()" />
+        </div>
+        <div>
+          <label style="font-size:12px;">FAX BY / STAFF</label>
+          <input type="text" id="meta-fax" value="" oninput="renderSheet()" />
+        </div>
+        <div>
+          <label style="font-size:12px;">TEL NO</label>
+          <input type="text" id="meta-tel" value="" oninput="renderSheet()" />
+        </div>
+        <div>
+          <label style="font-size:12px;">REMARK（可留空）</label>
+          <input type="text" id="meta-remark" placeholder="留空或輸入備註" oninput="renderSheet()" />
+        </div>
+      </div>
+
+      <div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+        <button class="btn" onclick="parseInput()">整理表格</button>
+        <button class="btn btn-secondary" onclick="fetchOnlineSchedules()">網上搜尋下一班 CX 直航 & 最快 oneworld</button>
+        <button class="btn" style="background:#1d4ed8;" onclick="window.print()">匯出 / 列印 PDF</button>
+      </div>
+
+      <!-- 選填：AirLabs API Key 供自動查網上航班 -->
+      <details style="margin-top:10px; font-size:12px; color:#475569;">
+        <summary style="cursor:pointer; font-weight:600;">網上航班查詢設定（AirLabs 免費 API Key，亦可下面手動加 Option）</summary>
+        <div style="margin-top:6px; display:flex; gap:8px; max-width:480px;">
+          <input type="text" id="api-key" placeholder="貼上 AirLabs API Key（會自動儲存在瀏覽器）" onchange="localStorage.setItem('airlabs_key', this.value)" />
+        </div>
+        <div id="api-status" style="margin-top:4px; color:#0f766e;"></div>
+      </details>
+
+      <!-- 每班機獨立增刪 Option 區 -->
+      <div id="admin-options-container" class="edit-options-box" style="display:none;">
+        <div style="font-size:13px; font-weight:600; margin-bottom:6px;">各航班 Protection Options 管理（已自動保留原有 Copy 選項，可手動追加/刪除）：</div>
+        <div id="admin-options-list"></div>
+      </div>
     </div>
 
-    <hr />
-    <div id="sheet-area">
-      <p><em>（呢度會顯示整理後嘅航班同 Option，括號 () 留空手寫）</em></p>
-    </div>
+    <!-- 列印預覽區 -->
+    <div class="sheet-wrapper">
+      <div class="sheet">
+        <div class="sheet-top">
+          <div>ONLINE PROTECTION RECORD SHEET</div>
+          <div>DATE: <span id="out-date"></span> &nbsp;|&nbsp; PAGE: <span id="out-page">ONE</span></div>
+        </div>
+        <div class="sheet-meta">
+          <div>FLIGHT: <span id="out-flight"></span></div>
+          <div>STA: <span id="out-sta"></span></div>
+          <div>ETA: <span id="out-eta"></span></div>
+          <div></div>
+        </div>
 
-    <div style="margin-top: 40px;">
-      <div><strong>REMARK:</strong></div>
-      <div style="height: 60px; border-bottom: 1px solid #ccc;"></div>
+        <table class="main-table">
+          <thead>
+            <tr>
+              <th class="col-conn">CONN</th>
+              <th class="col-std">STD</th>
+              <th class="col-dstn">DSTN</th>
+              <th class="col-cls">FCL</th>
+              <th class="col-cls">CCL</th>
+              <th class="col-cls">PEY</th>
+              <th class="col-cls">YCL</th>
+              <th class="col-cls">INF</th>
+              <th class="col-cls">NTC</th>
+              <th class="col-prot">PROTECTION</th>
+            </tr>
+          </thead>
+          <tbody id="sheet-tbody">
+            <tr>
+              <td colspan="10" style="text-align:center; padding:24px; color:#666;">
+                請喺上方貼上 Excel 資料並撳「整理表格」
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="sheet-footer">
+          <div class="remark-box">
+            <div class="remark-title">REMARK</div>
+            <div class="remark-content" id="out-remark"></div>
+          </div>
+          <div class="sign-box">
+            <div>
+              <div class="sign-row"><span>Fax By:</span><span class="sign-line" id="out-fax">&nbsp;</span></div>
+              <div class="sign-row"><span>Tel No:</span><span class="sign-line" id="out-tel">&nbsp;</span></div>
+              <div class="sign-row"><span>Page No:</span><span class="sign-line">1</span></div>
+              <div class="sign-row"><span>Version No:</span><span class="sign-line">1</span></div>
+            </div>
+            <div class="disclaimer">Unofficial – For Reference Only</div>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="footer-note">Unofficial – For Reference Only</div>
   </div>
 
   <script>
-    const PASSCODE = "faina"; // 改做你嘅密碼
+    // ====== 請喺度修改你嘅登入密碼 ======
+    const PASSCODE = "faina";
+    // ====================================
+
+    const ONEWORLD = new Set(["CX","BA","JL","QF","QR","AA","AY","IB","MH","RJ","UL","AT","FJ","AS"]);
+    let groupedData = [];
+
     function unlock() {
       const val = document.getElementById("pwd-input").value;
       if (val === PASSCODE) {
-        sessionStorage.setItem("unlocked", "1");
-        document.getElementById("lock-screen").style.display = "none";
-        document.getElementById("app").style.display = "block";
+        sessionStorage.setItem("psheet_unlocked", "1");
+        showApp();
       } else {
         document.getElementById("pwd-msg").textContent = "密碼錯誤，請再試一次。";
       }
     }
-    if (sessionStorage.getItem("unlocked") === "1") {
+
+    function showApp() {
       document.getElementById("lock-screen").style.display = "none";
       document.getElementById("app").style.display = "block";
+      const savedKey = localStorage.getItem("airlabs_key");
+      if (savedKey) document.getElementById("api-key").value = savedKey;
+    }
+
+    if (sessionStorage.getItem("psheet_unlocked") === "1") {
+      showApp();
+    }
+
+    function mapCabin(cls) {
+      const c = (cls || "").toUpperCase();
+      if (["F","A"].includes(c)) return "FCL";
+      if (["J","C","D","I","U"].includes(c)) return "CCL";
+      if (["W","R","E","T"].includes(c)) return "PEY";
+      return "YCL";
+    }
+
+    function parseSegment(segStr) {
+      // 格式例: CX787 D 01DEC2026 HKG-HKT 0825 1120 或 1100 0730+1
+      const tokens = segStr.trim().split(/\s+/);
+      if (tokens.length < 6) return null;
+      const flt = tokens[0].toUpperCase();
+      const cls = tokens[1].toUpperCase();
+      const dateStr = tokens[2].toUpperCase(); // e.g. 01DEC2026
+      const day = dateStr.slice(0, 2);
+      const route = tokens[3].toUpperCase().split("-");
+      const orig = route[0] || "";
+      const dest = route[1] || "";
+      const dep = tokens[4];
+      const arrRaw = tokens[5];
+      let arr = arrRaw;
+      if (arrRaw.includes("+1")) {
+        const nextDay = String(parseInt(day, 10) + 1).padStart(2, "0");
+        arr = arrRaw.replace("+1", "/" + nextDay);
+      }
+      return {
+        flt,
+        fltWithDay: `${flt}/${day}`,
+        cls,
+        day,
+        dateStr,
+        orig,
+        dest,
+        dep,
+        arr,
+        timeRange: `${dep}-${arr}`
+      };
+    }
+
+    function parseInput() {
+      const raw = document.getElementById("raw-input").value.trim();
+      if (!raw) return;
+
+      // 支援直接由 Excel 複製（Tab 分隔）或貼上多行文本（每 5 行為一筆紀錄）
+      let records = [];
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l !== "");
+
+      if (lines[0].includes("\t")) {
+        // Tab 分隔模式
+        lines.forEach((line, idx) => {
+          const cols = line.split("\t");
+          if (idx === 0 && cols[0].toUpperCase() === "RLOC") return;
+          if (cols.length >= 5) {
+            records.push({
+              rloc: cols[0],
+              last: cols[1],
+              first: cols[2],
+              fromStr: cols[3],
+              toStr: cols[4]
+            });
+          }
+        });
+      } else {
+        // 逐行貼上模式（每 5 行為一組）
+        let start = (lines[0].toUpperCase() === "RLOC") ? 5 : 0;
+        for (let i = start; i + 4 < lines.length; i += 5) {
+          records.push({
+            rloc: lines[i],
+            last: lines[i + 1],
+            first: lines[i + 2],
+            fromStr: lines[i + 3],
+            toStr: lines[i + 4]
+          });
+        }
+      }
+
+      const map = new Map();
+      let detectedInbound = null;
+
+      records.forEach(rec => {
+        const fromSegs = rec.fromStr.split("|").map(parseSegment).filter(Boolean);
+        const toSegs = rec.toStr.split("|").map(parseSegment).filter(Boolean);
+        if (!fromSegs.length) return;
+
+        // 搵出由 HKG 出發嘅續程航班作為 CONN；若只有一段則取該段
+        let connSeg = fromSegs.find(s => s.orig === "HKG") || fromSegs[fromSegs.length - 1];
+        if (!detectedInbound && fromSegs.length > 1 && fromSegs[0].dest === "HKG") {
+          detectedInbound = fromSegs[0];
+        }
+
+        const key = `${connSeg.flt}|${connSeg.dep}|${connSeg.dest}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            conn: connSeg.flt,
+            std: connSeg.dep,
+            dstn: connSeg.dest,
+            dateStr: connSeg.dateStr,
+            FCL: 0, CCL: 0, PEY: 0, YCL: 0, INF: 0, NTC: 0,
+            options: [],
+            optionKeys: new Set()
+          });
+        }
+
+        const group = map.get(key);
+        const cabin = mapCabin(connSeg.cls);
+        group[cabin] += 1;
+
+        if (toSegs.length > 0) {
+          const optSig = toSegs.map(s => `${s.fltWithDay}_${s.dest}_${s.timeRange}`).join(" > ");
+          if (!group.optionKeys.has(optSig)) {
+            group.optionKeys.add(optSig);
+            group.options.push({
+              source: "Copied",
+              legs: toSegs.map(s => ({
+                flt: s.fltWithDay,
+                dest: s.dest,
+                time: s.timeRange
+              }))
+            });
+          }
+        }
+      });
+
+      if (detectedInbound) {
+        if (!document.getElementById("meta-flight").value) {
+          document.getElementById("meta-flight").value = detectedInbound.flt;
+        }
+        if (!document.getElementById("meta-sta").value) {
+          document.getElementById("meta-sta").value = detectedInbound.arr.split("/")[0];
+        }
+      }
+      if (records.length > 0 && !document.getElementById("meta-date").value) {
+        const firstGroup = Array.from(map.values())[0];
+        if (firstGroup && firstGroup.dateStr) {
+          document.getElementById("meta-date").value = firstGroup.dateStr.slice(0, 2) + " " + firstGroup.dateStr.slice(2, 5);
+        }
+      }
+
+      groupedData = Array.from(map.values());
+      renderAdminPanel();
+      renderSheet();
+    }
+
+    function renderAdminPanel() {
+      const box = document.getElementById("admin-options-container");
+      const list = document.getElementById("admin-options-list");
+      if (!groupedData.length) {
+        box.style.display = "none";
+        return;
+      }
+      box.style.display = "block";
+      list.innerHTML = groupedData.map((g, gIdx) => {
+        const optsHtml = g.options.map((opt, oIdx) => {
+          const label = opt.legs.map(l => `${l.flt} ${l.dest} ${l.time}`).join(" / ");
+          return `<div style="font-size:12px; margin:3px 0; display:flex; justify-content:space-between; align-items:center;">
+            <span><strong>[${opt.source}]</strong> ${label}</span>
+            <button class="btn-outline" style="color:#dc2626; border-color:#dc2626;" onclick="removeOption(${gIdx}, ${oIdx})">刪除</button>
+          </div>`;
+        }).join("");
+
+        return `<div class="flight-admin-card">
+          <div style="font-weight:bold; font-size:13px;">${g.conn} (STD ${g.std} → ${g.dstn})</div>
+          ${optsHtml}
+          <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">
+            <input type="text" id="add-opt-${gIdx}" style="max-width:340px; padding:4px 8px; font-size:12px;" placeholder="手動加選項例: CX713/01 BKK 1215-1420" />
+            <select id="add-type-${gIdx}" style="font-size:12px; padding:4px;">
+              <option value="Next CX Direct">下一班 CX 直航</option>
+              <option value="Fastest oneworld">最快 oneworld</option>
+              <option value="Manual">自訂選項</option>
+            </select>
+            <button class="btn-outline" onclick="addManualOption(${gIdx})">+ 加入</button>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function removeOption(gIdx, oIdx) {
+      groupedData[gIdx].options.splice(oIdx, 1);
+      renderAdminPanel();
+      renderSheet();
+    }
+
+    function addManualOption(gIdx) {
+      const raw = document.getElementById(`add-opt-${gIdx}`).value.trim();
+      const tag = document.getElementById(`add-type-${gIdx}`).value;
+      if (!raw) return;
+      // 支援用 | 分隔多程，每程格式: CX713/01 BKK 1215-1420
+      const legs = raw.split("|").map(part => {
+        const p = part.trim().split(/\s+/);
+        return {
+          flt: (p[0] || "").toUpperCase(),
+          dest: (p[1] || "").toUpperCase(),
+          time: p[2] || ""
+        };
+      });
+      groupedData[gIdx].options.push({ source: tag, legs });
+      document.getElementById(`add-opt-${gIdx}`).value = "";
+      renderAdminPanel();
+      renderSheet();
+    }
+
+    async function fetchOnlineSchedules() {
+      const apiKey = document.getElementById("api-key").value.trim();
+      const statusEl = document.getElementById("api-status");
+      if (!groupedData.length) {
+        statusEl.textContent = "請先貼上並整理 Excel 資料。";
+        return;
+      }
+      if (!apiKey) {
+        statusEl.textContent = "未輸入 AirLabs API Key。你可以免費註冊 AirLabs 填入 Key，或者直接喺下面手動追加選項。";
+        return;
+      }
+
+      statusEl.textContent = "正在查詢香港機場出發航班及 oneworld 接駁（Operating Flight No.）...";
+      try {
+        const res = await fetch(`https://airlabs.co/api/v9/schedules?dep_iata=HKG&api_key=${encodeURIComponent(apiKey)}`);
+        const data = await res.json();
+        if (!data.response) {
+          statusEl.textContent = "API 查詢失敗或額度已滿，請檢查 API Key。";
+          return;
+        }
+        const schedules = data.response;
+
+        groupedData.forEach(g => {
+          const existingFlts = new Set();
+          g.options.forEach(o => o.legs.forEach(l => existingFlts.add(l.flt.split("/")[0])));
+
+          // 篩選同目的地、非 Codeshare（cs_flight_iata 為空）、時間遲過原定 STD 嘅航班
+          const candidates = schedules.filter(s =>
+            s.arr_iata === g.dstn &&
+            !s.cs_flight_iata &&
+            s.dep_time &&
+            s.arr_time
+          );
+
+          // 1. 下一班直航 CX
+          const nextCX = candidates.find(s =>
+            s.airline_iata === "CX" &&
+            !existingFlts.has(s.flight_iata) &&
+            s.dep_time.slice(11, 16).replace(":", "") > g.std
+          );
+
+          if (nextCX) {
+            const depHHMM = nextCX.dep_time.slice(11, 16).replace(":", "");
+            const arrHHMM = nextCX.arr_time.slice(11, 16).replace(":", "");
+            const day = nextCX.dep_time.slice(8, 10);
+            g.options.push({
+              source: "Next CX Direct",
+              legs: [{
+                flt: `${nextCX.flight_iata}/${day}`,
+                dest: g.dstn,
+                time: `${depHHMM}-${arrHHMM}`
+              }]
+            });
+            existingFlts.add(nextCX.flight_iata);
+          }
+
+          // 2. 最快 oneworld 直飛（若非 CX 或時間最早且未重複）
+          const fastestOW = candidates
+            .filter(s => ONEWORLD.has(s.airline_iata) && !existingFlts.has(s.flight_iata) && s.dep_time.slice(11, 16).replace(":", "") > g.std)
+            .sort((a, b) => a.arr_time.localeCompare(b.arr_time))[0];
+
+          if (fastestOW) {
+            const depHHMM = fastestOW.dep_time.slice(11, 16).replace(":", "");
+            const arrHHMM = fastestOW.arr_time.slice(11, 16).replace(":", "");
+            const day = fastestOW.dep_time.slice(8, 10);
+            g.options.push({
+              source: "Fastest oneworld",
+              legs: [{
+                flt: `${fastestOW.flight_iata}/${day}`,
+                dest: g.dstn,
+                time: `${depHHMM}-${arrHHMM}`
+              }]
+            });
+          }
+        });
+
+        statusEl.textContent = "已完成查詢並追加（如需多程轉機 oneworld 組合，可於下方手動追加）。";
+        renderAdminPanel();
+        renderSheet();
+      } catch (e) {
+        statusEl.textContent = "網絡或瀏覽器連線受限，請改用下方手動追加選項。";
+      }
+    }
+
+    function renderSheet() {
+      document.getElementById("out-flight").textContent = document.getElementById("meta-flight").value;
+      document.getElementById("out-sta").textContent = document.getElementById("meta-sta").value;
+      document.getElementById("out-eta").textContent = document.getElementById("meta-eta").value;
+      document.getElementById("out-date").textContent = document.getElementById("meta-date").value;
+      document.getElementById("out-page").textContent = document.getElementById("meta-page").value || "ONE";
+      document.getElementById("out-fax").innerHTML = document.getElementById("meta-fax").value || "&nbsp;";
+      document.getElementById("out-tel").innerHTML = document.getElementById("meta-tel").value || "&nbsp;";
+      document.getElementById("out-remark").textContent = document.getElementById("meta-remark").value;
+
+      const tbody = document.getElementById("sheet-tbody");
+      if (!groupedData.length) return;
+
+      tbody.innerHTML = groupedData.map(g => {
+        const opts = g.options.length ? g.options : [{ source: "", legs: [{ flt: "", dest: g.dstn, time: "" }] }];
+        const protHtml = opts.map(opt => {
+          const legsHtml = opt.legs.map((leg, idx) => `
+            <div class="opt-line">
+              <div class="opt-left">
+                <span class="opt-flt">${leg.flt}</span>
+                <span class="opt-dst">${leg.dest}</span>
+                <span class="opt-tim">${leg.time}</span>
+              </div>
+              <span class="opt-paren">( &nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp; )</span>
+            </div>
+          `).join("");
+          return `<div class="opt-block">${legsHtml}</div>`;
+        }).join("");
+
+        return `<tr class="conn-divider">
+          <td class="col-conn">${g.conn}</td>
+          <td class="col-std">${g.std}</td>
+          <td class="col-dstn">${g.dstn}</td>
+          <td class="col-cls">${g.FCL || ""}</td>
+          <td class="col-cls">${g.CCL || ""}</td>
+          <td class="col-cls">${g.PEY || ""}</td>
+          <td class="col-cls">${g.YCL || ""}</td>
+          <td class="col-cls">${g.INF || ""}</td>
+          <td class="col-cls">${g.NTC || ""}</td>
+          <td class="col-prot">${protHtml}</td>
+        </tr>`;
+      }).join("");
     }
   </script>
 </body>
