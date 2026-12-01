@@ -71,25 +71,25 @@
       width: 100%;
       border: 2px solid #000;
       font-family: "Courier New", Courier, monospace;
-      font-size: 12px;
-      line-height: 1.3;
+      font-size: 11.5px;
+      line-height: 1.25;
     }
     .sheet-top {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 6px 10px;
+      padding: 5px 10px;
       border-bottom: 1.5px solid #000;
       font-weight: bold;
-      font-size: 14px;
+      font-size: 13.5px;
     }
     .sheet-meta {
       display: grid;
       grid-template-columns: 1.2fr 1fr 1fr 1.2fr;
-      padding: 5px 10px;
+      padding: 4px 10px;
       border-bottom: 2px solid #000;
       font-weight: bold;
-      font-size: 13px;
+      font-size: 12.5px;
     }
     table.main-table {
       width: 100%;
@@ -98,23 +98,24 @@
     }
     table.main-table th, table.main-table td {
       border: 1px solid #000;
-      padding: 3px 5px;
+      padding: 1.5px 5px;
       vertical-align: middle;
       word-wrap: break-word;
-      height: 23px;
+      height: 19px;
     }
     table.main-table th {
       text-align: center;
       font-weight: bold;
-      font-size: 11px;
+      font-size: 10.5px;
       background: #fafafa;
       border-bottom: 1.5px solid #000;
+      height: 20px;
     }
     .col-conn { width: 8%; text-align: center; font-weight: bold; }
     .col-std  { width: 6%; text-align: center; }
     .col-dstn { width: 6%; text-align: center; font-weight: bold; }
     .col-cls  { width: 4.5%; text-align: center; }
-    .col-prot { width: 53%; padding: 3px 8px !important; }
+    .col-prot { width: 53%; padding: 1.5px 8px !important; }
 
     .opt-row-inner {
       display: flex;
@@ -142,7 +143,7 @@
     .opt-pax {
       text-align: right;
       white-space: nowrap;
-      font-size: 11.5px;
+      font-size: 11px;
     }
 
     .conn-divider td {
@@ -153,22 +154,22 @@
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
       border-top: 1.5px solid #000;
-      min-height: 110px;
+      min-height: 92px;
     }
     .remark-box {
       border-right: 1.5px solid #000;
-      padding: 6px 10px;
+      padding: 5px 10px;
       display: flex;
       flex-direction: column;
     }
-    .remark-title { font-weight: bold; margin-bottom: 4px; }
+    .remark-title { font-weight: bold; margin-bottom: 3px; }
     .remark-content {
       flex: 1;
       white-space: pre-wrap;
-      font-size: 12px;
+      font-size: 11.5px;
     }
     .sign-box {
-      padding: 6px 12px;
+      padding: 5px 12px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -176,8 +177,8 @@
     .sign-row {
       display: flex;
       justify-content: space-between;
-      margin-bottom: 4px;
-      font-size: 12px;
+      margin-bottom: 3px;
+      font-size: 11.5px;
     }
     .sign-line {
       border-bottom: 1px solid #000;
@@ -187,9 +188,9 @@
     }
     .disclaimer {
       text-align: right;
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: bold;
-      margin-top: 8px;
+      margin-top: 4px;
     }
 
     .edit-options-box {
@@ -209,7 +210,7 @@
       body { background: #fff; padding: 0; margin: 0; }
       #lock-screen, .no-print { display: none !important; }
       .sheet-wrapper { box-shadow: none; padding: 0; max-width: 100%; }
-      @page { size: A4 portrait; margin: 10mm; }
+      @page { size: A4 portrait; margin: 8mm; }
     }
   </style>
 </head>
@@ -263,7 +264,7 @@
         </div>
         <div>
           <label style="font-size:12px;">每頁 A4 總列數（自動補格）</label>
-          <input type="number" id="meta-rows-per-page" value="27" min="15" max="45" oninput="renderSheet()" />
+          <input type="number" id="meta-rows-per-page" value="34" min="15" max="45" oninput="renderSheet()" />
         </div>
         <div style="grid-column: 1 / -1;">
           <label style="font-size:12px;">REMARK（可留空）</label>
@@ -373,7 +374,7 @@
       document.getElementById("app").style.display = "block";
       const savedKey = localStorage.getItem("airlabs_key");
       if (savedKey) document.getElementById("api-key").value = savedKey;
-      renderSheet(); // 初始顯示空白滿版 A4 格仔
+      renderSheet();
     }
 
     if (sessionStorage.getItem("psheet_unlocked") === "1") {
@@ -711,7 +712,7 @@
       document.getElementById("out-remark").textContent = document.getElementById("meta-remark").value;
 
       const tbody = document.getElementById("sheet-tbody");
-      const targetRowsPerPage = parseInt(document.getElementById("meta-rows-per-page").value, 10) || 27;
+      const targetRowsPerPage = parseInt(document.getElementById("meta-rows-per-page").value, 10) || 34;
 
       const emptyCellsHtml = `
         <td class="col-conn">&nbsp;</td>
@@ -779,7 +780,6 @@
             currentRowCount += 1;
           });
 
-          // 每個 Protection Flight 之間及最後一個 Option 之後保留 2 列空白
           const isLastOptOfGroup = (optIdx === opts.length - 1);
           rowsHtml += `<tr>${emptyCellsHtml}</tr>`;
           rowsHtml += `<tr class="${isLastOptOfGroup ? "conn-divider" : ""}">${emptyCellsHtml}</tr>`;
@@ -787,7 +787,6 @@
         });
       });
 
-      // 若不足一頁 A4（或超過一頁時最後一頁未滿），自動補滿空白格仔至該頁底部
       const remainder = currentRowCount % targetRowsPerPage;
       const rowsToPad = (currentRowCount === 0)
         ? targetRowsPerPage
