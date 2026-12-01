@@ -23,13 +23,13 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     #app { display: none; }
-    textarea, input[type="text"], input[type="password"] {
-      width: 100%;
+    textarea, input[type="text"], input[type="password"], select {
       padding: 8px 10px;
       border: 1px solid #ccc;
       border-radius: 4px;
       font-size: 13px;
     }
+    textarea, input[type="text"], input[type="password"] { width: 100%; }
     textarea { font-family: "Courier New", monospace; }
     .grid-4 {
       display: grid;
@@ -55,6 +55,8 @@
       border: 1px solid #006564;
       padding: 5px 10px;
       font-size: 12px;
+      border-radius: 4px;
+      cursor: pointer;
     }
 
     /* A4 Sheet Layout */
@@ -120,7 +122,7 @@
     .opt-block:last-child { border-bottom: none; }
     .opt-line {
       display: flex;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: center;
       margin-bottom: 2px;
     }
@@ -128,22 +130,18 @@
     .opt-left {
       display: flex;
       gap: 12px;
-      font-weight: bold;
     }
-    .opt-flt { width: 82px; display: inline-block; }
-    .opt-dst { width: 38px; display: inline-block; }
-    .opt-tim { width: 115px; display: inline-block; }
-    .opt-tag {
-      font-size: 10px;
-      color: #444;
+    .opt-block.opt-copied .opt-left {
+      font-weight: bold;
+      font-style: normal;
+    }
+    .opt-block.opt-extra .opt-left {
       font-weight: normal;
-      margin-left: 4px;
+      font-style: italic;
     }
-    .opt-paren {
-      font-weight: bold;
-      letter-spacing: 1px;
-      white-space: nowrap;
-    }
+    .opt-flt { width: 86px; display: inline-block; }
+    .opt-dst { width: 40px; display: inline-block; }
+    .opt-tim { width: 120px; display: inline-block; }
     .conn-divider td {
       border-bottom: 2px solid #000 !important;
     }
@@ -283,7 +281,7 @@
 
       <!-- 每班機獨立增刪 Option 區 -->
       <div id="admin-options-container" class="edit-options-box" style="display:none;">
-        <div style="font-size:13px; font-weight:600; margin-bottom:6px;">各航班 Protection Options 管理（已自動保留原有 Copy 選項，可手動追加/刪除）：</div>
+        <div style="font-size:13px; font-weight:600; margin-bottom:6px;">各航班 Protection Options 管理（粗體＝原有 Copy 選項，斜體＝網上／額外選項並排喺後邊）：</div>
         <div id="admin-options-list"></div>
       </div>
     </div>
@@ -347,7 +345,7 @@
 
   <script>
     // ====== 請喺度修改你嘅登入密碼 ======
-    const PASSCODE = "faina";
+    const PASSCODE = "YOUR_PASSWORD";
     // ====================================
 
     const ONEWORLD = new Set(["CX","BA","JL","QF","QR","AA","AY","IB","MH","RJ","UL","AT","FJ","AS"]);
@@ -383,12 +381,11 @@
     }
 
     function parseSegment(segStr) {
-      // 格式例: CX787 D 01DEC2026 HKG-HKT 0825 1120 或 1100 0730+1
       const tokens = segStr.trim().split(/\s+/);
       if (tokens.length < 6) return null;
       const flt = tokens[0].toUpperCase();
       const cls = tokens[1].toUpperCase();
-      const dateStr = tokens[2].toUpperCase(); // e.g. 01DEC2026
+      const dateStr = tokens[2].toUpperCase();
       const day = dateStr.slice(0, 2);
       const route = tokens[3].toUpperCase().split("-");
       const orig = route[0] || "";
@@ -414,16 +411,21 @@
       };
     }
 
+    function sortOptions(options) {
+      // 確保原有 Copy 選項永遠排最前，網上／額外選項排喺後邊
+      const copied = options.filter(o => o.isCopied);
+      const extra = options.filter(o => !o.isCopied);
+      return [...copied, ...extra];
+    }
+
     function parseInput() {
       const raw = document.getElementById("raw-input").value.trim();
       if (!raw) return;
 
-      // 支援直接由 Excel 複製（Tab 分隔）或貼上多行文本（每 5 行為一筆紀錄）
       let records = [];
       const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l !== "");
 
       if (lines[0].includes("\t")) {
-        // Tab 分隔模式
         lines.forEach((line, idx) => {
           const cols = line.split("\t");
           if (idx === 0 && cols[0].toUpperCase() === "RLOC") return;
@@ -438,7 +440,6 @@
           }
         });
       } else {
-        // 逐行貼上模式（每 5 行為一組）
         let start = (lines[0].toUpperCase() === "RLOC") ? 5 : 0;
         for (let i = start; i + 4 < lines.length; i += 5) {
           records.push({
@@ -459,7 +460,6 @@
         const toSegs = rec.toStr.split("|").map(parseSegment).filter(Boolean);
         if (!fromSegs.length) return;
 
-        // 搵出由 HKG 出發嘅續程航班作為 CONN；若只有一段則取該段
         let connSeg = fromSegs.find(s => s.orig === "HKG") || fromSegs[fromSegs.length - 1];
         if (!detectedInbound && fromSegs.length > 1 && fromSegs[0].dest === "HKG") {
           detectedInbound = fromSegs[0];
@@ -487,6 +487,7 @@
           if (!group.optionKeys.has(optSig)) {
             group.optionKeys.add(optSig);
             group.options.push({
+              isCopied: true,
               source: "Copied",
               legs: toSegs.map(s => ({
                 flt: s.fltWithDay,
@@ -513,7 +514,10 @@
         }
       }
 
-      groupedData = Array.from(map.values());
+      groupedData = Array.from(map.values()).map(g => {
+        g.options = sortOptions(g.options);
+        return g;
+      });
       renderAdminPanel();
       renderSheet();
     }
@@ -527,10 +531,12 @@
       }
       box.style.display = "block";
       list.innerHTML = groupedData.map((g, gIdx) => {
+        g.options = sortOptions(g.options);
         const optsHtml = g.options.map((opt, oIdx) => {
           const label = opt.legs.map(l => `${l.flt} ${l.dest} ${l.time}`).join(" / ");
+          const styleStr = opt.isCopied ? "font-weight:bold; font-style:normal;" : "font-weight:normal; font-style:italic;";
           return `<div style="font-size:12px; margin:3px 0; display:flex; justify-content:space-between; align-items:center;">
-            <span><strong>[${opt.source}]</strong> ${label}</span>
+            <span style="${styleStr}">[${opt.source}] ${label}</span>
             <button class="btn-outline" style="color:#dc2626; border-color:#dc2626;" onclick="removeOption(${gIdx}, ${oIdx})">刪除</button>
           </div>`;
         }).join("");
@@ -539,11 +545,11 @@
           <div style="font-weight:bold; font-size:13px;">${g.conn} (STD ${g.std} → ${g.dstn})</div>
           ${optsHtml}
           <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">
-            <input type="text" id="add-opt-${gIdx}" style="max-width:340px; padding:4px 8px; font-size:12px;" placeholder="手動加選項例: CX713/01 BKK 1215-1420" />
+            <input type="text" id="add-opt-${gIdx}" style="max-width:340px; padding:4px 8px; font-size:12px;" placeholder="加額外選項例: CX713/01 BKK 1215-1420" />
             <select id="add-type-${gIdx}" style="font-size:12px; padding:4px;">
-              <option value="Next CX Direct">下一班 CX 直航</option>
-              <option value="Fastest oneworld">最快 oneworld</option>
-              <option value="Manual">自訂選項</option>
+              <option value="Next CX Direct">下一班 CX 直航（斜體後排）</option>
+              <option value="Fastest oneworld">最快 oneworld（斜體後排）</option>
+              <option value="Extra">其他額外選項（斜體後排）</option>
             </select>
             <button class="btn-outline" onclick="addManualOption(${gIdx})">+ 加入</button>
           </div>
@@ -553,6 +559,7 @@
 
     function removeOption(gIdx, oIdx) {
       groupedData[gIdx].options.splice(oIdx, 1);
+      groupedData[gIdx].options = sortOptions(groupedData[gIdx].options);
       renderAdminPanel();
       renderSheet();
     }
@@ -561,7 +568,6 @@
       const raw = document.getElementById(`add-opt-${gIdx}`).value.trim();
       const tag = document.getElementById(`add-type-${gIdx}`).value;
       if (!raw) return;
-      // 支援用 | 分隔多程，每程格式: CX713/01 BKK 1215-1420
       const legs = raw.split("|").map(part => {
         const p = part.trim().split(/\s+/);
         return {
@@ -570,7 +576,8 @@
           time: p[2] || ""
         };
       });
-      groupedData[gIdx].options.push({ source: tag, legs });
+      groupedData[gIdx].options.push({ isCopied: false, source: tag, legs });
+      groupedData[gIdx].options = sortOptions(groupedData[gIdx].options);
       document.getElementById(`add-opt-${gIdx}`).value = "";
       renderAdminPanel();
       renderSheet();
@@ -602,7 +609,6 @@
           const existingFlts = new Set();
           g.options.forEach(o => o.legs.forEach(l => existingFlts.add(l.flt.split("/")[0])));
 
-          // 篩選同目的地、非 Codeshare（cs_flight_iata 為空）、時間遲過原定 STD 嘅航班
           const candidates = schedules.filter(s =>
             s.arr_iata === g.dstn &&
             !s.cs_flight_iata &&
@@ -610,7 +616,6 @@
             s.arr_time
           );
 
-          // 1. 下一班直航 CX
           const nextCX = candidates.find(s =>
             s.airline_iata === "CX" &&
             !existingFlts.has(s.flight_iata) &&
@@ -622,6 +627,7 @@
             const arrHHMM = nextCX.arr_time.slice(11, 16).replace(":", "");
             const day = nextCX.dep_time.slice(8, 10);
             g.options.push({
+              isCopied: false,
               source: "Next CX Direct",
               legs: [{
                 flt: `${nextCX.flight_iata}/${day}`,
@@ -632,7 +638,6 @@
             existingFlts.add(nextCX.flight_iata);
           }
 
-          // 2. 最快 oneworld 直飛（若非 CX 或時間最早且未重複）
           const fastestOW = candidates
             .filter(s => ONEWORLD.has(s.airline_iata) && !existingFlts.has(s.flight_iata) && s.dep_time.slice(11, 16).replace(":", "") > g.std)
             .sort((a, b) => a.arr_time.localeCompare(b.arr_time))[0];
@@ -642,6 +647,7 @@
             const arrHHMM = fastestOW.arr_time.slice(11, 16).replace(":", "");
             const day = fastestOW.dep_time.slice(8, 10);
             g.options.push({
+              isCopied: false,
               source: "Fastest oneworld",
               legs: [{
                 flt: `${fastestOW.flight_iata}/${day}`,
@@ -650,9 +656,11 @@
               }]
             });
           }
+
+          g.options = sortOptions(g.options);
         });
 
-        statusEl.textContent = "已完成查詢並追加（如需多程轉機 oneworld 組合，可於下方手動追加）。";
+        statusEl.textContent = "已完成查詢並排喺原有選項後邊（斜體顯示）。";
         renderAdminPanel();
         renderSheet();
       } catch (e) {
@@ -674,19 +682,20 @@
       if (!groupedData.length) return;
 
       tbody.innerHTML = groupedData.map(g => {
-        const opts = g.options.length ? g.options : [{ source: "", legs: [{ flt: "", dest: g.dstn, time: "" }] }];
+        const sortedOpts = sortOptions(g.options);
+        const opts = sortedOpts.length ? sortedOpts : [{ isCopied: true, legs: [{ flt: "", dest: g.dstn, time: "" }] }];
         const protHtml = opts.map(opt => {
-          const legsHtml = opt.legs.map((leg, idx) => `
+          const blockClass = opt.isCopied ? "opt-block opt-copied" : "opt-block opt-extra";
+          const legsHtml = opt.legs.map(leg => `
             <div class="opt-line">
               <div class="opt-left">
                 <span class="opt-flt">${leg.flt}</span>
                 <span class="opt-dst">${leg.dest}</span>
                 <span class="opt-tim">${leg.time}</span>
               </div>
-              <span class="opt-paren">( &nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp;/&nbsp;&nbsp;&nbsp; )</span>
             </div>
           `).join("");
-          return `<div class="opt-block">${legsHtml}</div>`;
+          return `<div class="${blockClass}">${legsHtml}</div>`;
         }).join("");
 
         return `<tr class="conn-divider">
