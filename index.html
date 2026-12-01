@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protection Sheet Tool</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 24px; background: #f7f7f7; }
+    .card { max-width: 900px; margin: auto; background: #fff; padding: 24px; border-radius: 8px; }
+    #app { display: none; }
+    .footer-note { margin-top: 24px; text-align: right; font-size: 12px; color: #555; }
+    @media print {
+      #lock-screen, .no-print { display: none !important; }
+      body { background: #fff; margin: 0; }
+      .card { box-shadow: none; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div id="lock-screen" class="card">
+    <h2>請輸入密碼</h2>
+    <input type="password" id="pwd-input" placeholder="輸入密碼" />
+    <button onclick="unlock()">進入</button>
+    <p id="pwd-msg" style="color:red;"></p>
+  </div>
+
+  <div id="app" class="card">
+    <div class="no-print">
+      <h2>ONLINE PROTECTION RECORD SHEET（草稿版）</h2>
+      <p>貼上 Input 資料（A–E 欄）：</p>
+      <textarea id="raw-input" rows="6" style="width:100%;" placeholder="例如：CX617  2215  BKK ..."></textarea>
+      <br /><br />
+      <button onclick="window.print()">匯出 / 列印 PDF</button>
+    </div>
+
+    <hr />
+    <div id="sheet-area">
+      <p><em>（呢度會顯示整理後嘅航班同 Option，括號 () 留空手寫）</em></p>
+    </div>
+
+    <div style="margin-top: 40px;">
+      <div><strong>REMARK:</strong></div>
+      <div style="height: 60px; border-bottom: 1px solid #ccc;"></div>
+    </div>
+    <div class="footer-note">Unofficial – For Reference Only</div>
+  </div>
+
+  <script>
+    const PASSCODE = "faina"; // 改做你嘅密碼
+    function unlock() {
+      const val = document.getElementById("pwd-input").value;
+      if (val === PASSCODE) {
+        sessionStorage.setItem("unlocked", "1");
+        document.getElementById("lock-screen").style.display = "none";
+        document.getElementById("app").style.display = "block";
+      } else {
+        document.getElementById("pwd-msg").textContent = "密碼錯誤，請再試一次。";
+      }
+    }
+    if (sessionStorage.getItem("unlocked") === "1") {
+      document.getElementById("lock-screen").style.display = "none";
+      document.getElementById("app").style.display = "block";
+    }
+  </script>
+</body>
+</html>
