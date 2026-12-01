@@ -72,7 +72,7 @@
       border: 2px solid #000;
       font-family: "Courier New", Courier, monospace;
       font-size: 12px;
-      line-height: 1.35;
+      line-height: 1.3;
     }
     .sheet-top {
       display: flex;
@@ -98,9 +98,10 @@
     }
     table.main-table th, table.main-table td {
       border: 1px solid #000;
-      padding: 4px 5px;
-      vertical-align: top;
+      padding: 3px 5px;
+      vertical-align: middle;
       word-wrap: break-word;
+      height: 22px;
     }
     table.main-table th {
       text-align: center;
@@ -113,35 +114,37 @@
     .col-std  { width: 6%; text-align: center; }
     .col-dstn { width: 6%; text-align: center; font-weight: bold; }
     .col-cls  { width: 4.5%; text-align: center; }
-    .col-prot { width: 53%; padding: 0 !important; }
+    .col-prot { width: 53%; padding: 3px 8px !important; }
 
-    .opt-block {
-      padding: 5px 8px;
-      border-bottom: 1px solid #000;
-    }
-    .opt-block:last-child { border-bottom: none; }
-    .opt-line {
+    .opt-row-inner {
       display: flex;
-      justify-content: flex-start;
+      justify-content: space-between;
       align-items: center;
-      margin-bottom: 2px;
+      width: 100%;
     }
-    .opt-line:last-child { margin-bottom: 0; }
     .opt-left {
       display: flex;
       gap: 12px;
     }
-    .opt-block.opt-copied .opt-left {
+    .opt-copied .opt-left,
+    .opt-copied .opt-pax {
       font-weight: bold;
       font-style: normal;
     }
-    .opt-block.opt-extra .opt-left {
+    .opt-extra .opt-left,
+    .opt-extra .opt-pax {
       font-weight: normal;
       font-style: italic;
     }
     .opt-flt { width: 86px; display: inline-block; }
-    .opt-dst { width: 40px; display: inline-block; }
-    .opt-tim { width: 120px; display: inline-block; }
+    .opt-dst { width: 38px; display: inline-block; }
+    .opt-tim { width: 125px; display: inline-block; }
+    .opt-pax {
+      text-align: right;
+      white-space: nowrap;
+      font-size: 11.5px;
+    }
+
     .conn-divider td {
       border-bottom: 2px solid #000 !important;
     }
@@ -281,7 +284,7 @@
 
       <!-- 每班機獨立增刪 Option 區 -->
       <div id="admin-options-container" class="edit-options-box" style="display:none;">
-        <div style="font-size:13px; font-weight:600; margin-bottom:6px;">各航班 Protection Options 管理（粗體＝原有 Copy 選項，斜體＝網上／額外選項並排喺後邊）：</div>
+        <div style="font-size:13px; font-weight:600; margin-bottom:6px;">各航班 Protection Options 管理（括號為 F/J/W/Y 轉機人數；粗體＝原有 Copy 選項，斜體＝網上／額外選項）：</div>
         <div id="admin-options-list"></div>
       </div>
     </div>
@@ -412,10 +415,14 @@
     }
 
     function sortOptions(options) {
-      // 確保原有 Copy 選項永遠排最前，網上／額外選項排喺後邊
       const copied = options.filter(o => o.isCopied);
       const extra = options.filter(o => !o.isCopied);
       return [...copied, ...extra];
+    }
+
+    function formatPaxCount(counts) {
+      const c = counts || { FCL: 0, CCL: 0, PEY: 0, YCL: 0 };
+      return `(${c.FCL || 0}/${c.CCL || 0}/${c.PEY || 0}/${c.YCL || 0})`;
     }
 
     function parseInput() {
@@ -474,7 +481,7 @@
             dateStr: connSeg.dateStr,
             FCL: 0, CCL: 0, PEY: 0, YCL: 0, INF: 0, NTC: 0,
             options: [],
-            optionKeys: new Set()
+            optionMap: new Map()
           });
         }
 
@@ -484,18 +491,23 @@
 
         if (toSegs.length > 0) {
           const optSig = toSegs.map(s => `${s.fltWithDay}_${s.dest}_${s.timeRange}`).join(" > ");
-          if (!group.optionKeys.has(optSig)) {
-            group.optionKeys.add(optSig);
-            group.options.push({
+          if (!group.optionMap.has(optSig)) {
+            const newOpt = {
               isCopied: true,
               source: "Copied",
+              counts: { FCL: 0, CCL: 0, PEY: 0, YCL: 0 },
               legs: toSegs.map(s => ({
                 flt: s.fltWithDay,
                 dest: s.dest,
                 time: s.timeRange
               }))
-            });
+            };
+            group.optionMap.set(optSig, newOpt);
+            group.options.push(newOpt);
           }
+          // 累計該 Protection Option 的各艙等轉機人數 (以首段保護航班或原訂艙等計入)
+          const optCabin = mapCabin(toSegs[0].cls || connSeg.cls);
+          group.optionMap.get(optSig).counts[optCabin] += 1;
         }
       });
 
@@ -534,9 +546,10 @@
         g.options = sortOptions(g.options);
         const optsHtml = g.options.map((opt, oIdx) => {
           const label = opt.legs.map(l => `${l.flt} ${l.dest} ${l.time}`).join(" / ");
+          const paxStr = formatPaxCount(opt.counts);
           const styleStr = opt.isCopied ? "font-weight:bold; font-style:normal;" : "font-weight:normal; font-style:italic;";
           return `<div style="font-size:12px; margin:3px 0; display:flex; justify-content:space-between; align-items:center;">
-            <span style="${styleStr}">[${opt.source}] ${label}</span>
+            <span style="${styleStr}">[${opt.source}] ${label} &nbsp; ${paxStr}</span>
             <button class="btn-outline" style="color:#dc2626; border-color:#dc2626;" onclick="removeOption(${gIdx}, ${oIdx})">刪除</button>
           </div>`;
         }).join("");
@@ -544,8 +557,9 @@
         return `<div class="flight-admin-card">
           <div style="font-weight:bold; font-size:13px;">${g.conn} (STD ${g.std} → ${g.dstn})</div>
           ${optsHtml}
-          <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap;">
-            <input type="text" id="add-opt-${gIdx}" style="max-width:340px; padding:4px 8px; font-size:12px;" placeholder="加額外選項例: CX713/01 BKK 1215-1420" />
+          <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="add-opt-${gIdx}" style="max-width:300px; padding:4px 8px; font-size:12px;" placeholder="加額外選項例: CX713/01 BKK 1215-1420" />
+            <input type="text" id="add-pax-${gIdx}" style="max-width:105px; padding:4px 8px; font-size:12px;" placeholder="F/J/W/Y 例 0/0/0/1" />
             <select id="add-type-${gIdx}" style="font-size:12px; padding:4px;">
               <option value="Next CX Direct">下一班 CX 直航（斜體後排）</option>
               <option value="Fastest oneworld">最快 oneworld（斜體後排）</option>
@@ -566,8 +580,18 @@
 
     function addManualOption(gIdx) {
       const raw = document.getElementById(`add-opt-${gIdx}`).value.trim();
+      const paxRaw = document.getElementById(`add-pax-${gIdx}`).value.trim();
       const tag = document.getElementById(`add-type-${gIdx}`).value;
       if (!raw) return;
+
+      const paxParts = paxRaw.replace(/[()]/g, "").split("/").map(n => parseInt(n, 10) || 0);
+      const counts = {
+        FCL: paxParts[0] || 0,
+        CCL: paxParts[1] || 0,
+        PEY: paxParts[2] || 0,
+        YCL: paxParts[3] || 0
+      };
+
       const legs = raw.split("|").map(part => {
         const p = part.trim().split(/\s+/);
         return {
@@ -576,9 +600,11 @@
           time: p[2] || ""
         };
       });
-      groupedData[gIdx].options.push({ isCopied: false, source: tag, legs });
+
+      groupedData[gIdx].options.push({ isCopied: false, source: tag, counts, legs });
       groupedData[gIdx].options = sortOptions(groupedData[gIdx].options);
       document.getElementById(`add-opt-${gIdx}`).value = "";
+      document.getElementById(`add-pax-${gIdx}`).value = "";
       renderAdminPanel();
       renderSheet();
     }
@@ -629,6 +655,7 @@
             g.options.push({
               isCopied: false,
               source: "Next CX Direct",
+              counts: { FCL: 0, CCL: 0, PEY: 0, YCL: 0 },
               legs: [{
                 flt: `${nextCX.flight_iata}/${day}`,
                 dest: g.dstn,
@@ -649,6 +676,7 @@
             g.options.push({
               isCopied: false,
               source: "Fastest oneworld",
+              counts: { FCL: 0, CCL: 0, PEY: 0, YCL: 0 },
               legs: [{
                 flt: `${fastestOW.flight_iata}/${day}`,
                 dest: g.dstn,
@@ -681,36 +709,78 @@
       const tbody = document.getElementById("sheet-tbody");
       if (!groupedData.length) return;
 
-      tbody.innerHTML = groupedData.map(g => {
-        const sortedOpts = sortOptions(g.options);
-        const opts = sortedOpts.length ? sortedOpts : [{ isCopied: true, legs: [{ flt: "", dest: g.dstn, time: "" }] }];
-        const protHtml = opts.map(opt => {
-          const blockClass = opt.isCopied ? "opt-block opt-copied" : "opt-block opt-extra";
-          const legsHtml = opt.legs.map(leg => `
-            <div class="opt-line">
-              <div class="opt-left">
-                <span class="opt-flt">${leg.flt}</span>
-                <span class="opt-dst">${leg.dest}</span>
-                <span class="opt-tim">${leg.time}</span>
-              </div>
-            </div>
-          `).join("");
-          return `<div class="${blockClass}">${legsHtml}</div>`;
-        }).join("");
+      const emptyCellsHtml = `
+        <td class="col-conn">&nbsp;</td>
+        <td class="col-std">&nbsp;</td>
+        <td class="col-dstn">&nbsp;</td>
+        <td class="col-cls">&nbsp;</td>
+        <td class="col-cls">&nbsp;</td>
+        <td class="col-cls">&nbsp;</td>
+        <td class="col-cls">&nbsp;</td>
+        <td class="col-cls">&nbsp;</td>
+        <td class="col-cls">&nbsp;</td>
+        <td class="col-prot">&nbsp;</td>
+      `;
 
-        return `<tr class="conn-divider">
-          <td class="col-conn">${g.conn}</td>
-          <td class="col-std">${g.std}</td>
-          <td class="col-dstn">${g.dstn}</td>
-          <td class="col-cls">${g.FCL || ""}</td>
-          <td class="col-cls">${g.CCL || ""}</td>
-          <td class="col-cls">${g.PEY || ""}</td>
-          <td class="col-cls">${g.YCL || ""}</td>
-          <td class="col-cls">${g.INF || ""}</td>
-          <td class="col-cls">${g.NTC || ""}</td>
-          <td class="col-prot">${protHtml}</td>
-        </tr>`;
-      }).join("");
+      let rowsHtml = "";
+
+      groupedData.forEach(g => {
+        const sortedOpts = sortOptions(g.options);
+        const opts = sortedOpts.length
+          ? sortedOpts
+          : [{ isCopied: true, counts: { FCL: 0, CCL: 0, PEY: 0, YCL: 0 }, legs: [{ flt: "", dest: g.dstn, time: "" }] }];
+
+        opts.forEach((opt, optIdx) => {
+          const styleClass = opt.isCopied ? "opt-copied" : "opt-extra";
+          const paxText = formatPaxCount(opt.counts);
+
+          opt.legs.forEach((leg, legIdx) => {
+            const isFirstRowOfGroup = (optIdx === 0 && legIdx === 0);
+            const leftCells = isFirstRowOfGroup
+              ? `<td class="col-conn">${g.conn}</td>
+                 <td class="col-std">${g.std}</td>
+                 <td class="col-dstn">${g.dstn}</td>
+                 <td class="col-cls">${g.FCL || ""}</td>
+                 <td class="col-cls">${g.CCL || ""}</td>
+                 <td class="col-cls">${g.PEY || ""}</td>
+                 <td class="col-cls">${g.YCL || ""}</td>
+                 <td class="col-cls">${g.INF || ""}</td>
+                 <td class="col-cls">${g.NTC || ""}</td>`
+              : `<td class="col-conn">&nbsp;</td>
+                 <td class="col-std">&nbsp;</td>
+                 <td class="col-dstn">&nbsp;</td>
+                 <td class="col-cls">&nbsp;</td>
+                 <td class="col-cls">&nbsp;</td>
+                 <td class="col-cls">&nbsp;</td>
+                 <td class="col-cls">&nbsp;</td>
+                 <td class="col-cls">&nbsp;</td>
+                 <td class="col-cls">&nbsp;</td>`;
+
+            const rightPax = (legIdx === 0) ? `<span class="opt-pax">${paxText}</span>` : `<span class="opt-pax"></span>`;
+
+            rowsHtml += `<tr>
+              ${leftCells}
+              <td class="col-prot ${styleClass}">
+                <div class="opt-row-inner">
+                  <div class="opt-left">
+                    <span class="opt-flt">${leg.flt}</span>
+                    <span class="opt-dst">${leg.dest}</span>
+                    <span class="opt-tim">${leg.time}</span>
+                  </div>
+                  ${rightPax}
+                </div>
+              </td>
+            </tr>`;
+          });
+
+          // 每個 Protection Option 之間及最後一個 Option 之後保留 2 行空白格
+          const isLastOptOfGroup = (optIdx === opts.length - 1);
+          rowsHtml += `<tr>${emptyCellsHtml}</tr>`;
+          rowsHtml += `<tr class="${isLastOptOfGroup ? "conn-divider" : ""}">${emptyCellsHtml}</tr>`;
+        });
+      });
+
+      tbody.innerHTML = rowsHtml;
     }
   </script>
 </body>
