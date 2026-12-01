@@ -23,13 +23,13 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
     #app { display: none; }
-    textarea, input[type="text"], input[type="password"], select {
+    textarea, input[type="text"], input[type="number"], input[type="password"], select {
       padding: 8px 10px;
       border: 1px solid #ccc;
       border-radius: 4px;
       font-size: 13px;
     }
-    textarea, input[type="text"], input[type="password"] { width: 100%; }
+    textarea, input[type="text"], input[type="number"], input[type="password"] { width: 100%; }
     textarea { font-family: "Courier New", monospace; }
     .grid-4 {
       display: grid;
@@ -101,7 +101,7 @@
       padding: 3px 5px;
       vertical-align: middle;
       word-wrap: break-word;
-      height: 22px;
+      height: 23px;
     }
     table.main-table th {
       text-align: center;
@@ -262,6 +262,10 @@
           <input type="text" id="meta-tel" value="" oninput="renderSheet()" />
         </div>
         <div>
+          <label style="font-size:12px;">每頁 A4 總列數（自動補格）</label>
+          <input type="number" id="meta-rows-per-page" value="27" min="15" max="45" oninput="renderSheet()" />
+        </div>
+        <div style="grid-column: 1 / -1;">
           <label style="font-size:12px;">REMARK（可留空）</label>
           <input type="text" id="meta-remark" placeholder="留空或輸入備註" oninput="renderSheet()" />
         </div>
@@ -369,6 +373,7 @@
       document.getElementById("app").style.display = "block";
       const savedKey = localStorage.getItem("airlabs_key");
       if (savedKey) document.getElementById("api-key").value = savedKey;
+      renderSheet(); // 初始顯示空白滿版 A4 格仔
     }
 
     if (sessionStorage.getItem("psheet_unlocked") === "1") {
@@ -505,7 +510,6 @@
             group.optionMap.set(optSig, newOpt);
             group.options.push(newOpt);
           }
-          // 累計該 Protection Option 的各艙等轉機人數 (FCL/CCL/PEY/YCL)
           const optCabin = mapCabin(toSegs[0].cls || connSeg.cls);
           group.optionMap.get(optSig).counts[optCabin] += 1;
         }
@@ -707,7 +711,7 @@
       document.getElementById("out-remark").textContent = document.getElementById("meta-remark").value;
 
       const tbody = document.getElementById("sheet-tbody");
-      if (!groupedData.length) return;
+      const targetRowsPerPage = parseInt(document.getElementById("meta-rows-per-page").value, 10) || 27;
 
       const emptyCellsHtml = `
         <td class="col-conn">&nbsp;</td>
@@ -723,6 +727,7 @@
       `;
 
       let rowsHtml = "";
+      let currentRowCount = 0;
 
       groupedData.forEach(g => {
         const sortedOpts = sortOptions(g.options);
@@ -771,14 +776,26 @@
                 </div>
               </td>
             </tr>`;
+            currentRowCount += 1;
           });
 
           // 每個 Protection Flight 之間及最後一個 Option 之後保留 2 列空白
           const isLastOptOfGroup = (optIdx === opts.length - 1);
           rowsHtml += `<tr>${emptyCellsHtml}</tr>`;
           rowsHtml += `<tr class="${isLastOptOfGroup ? "conn-divider" : ""}">${emptyCellsHtml}</tr>`;
+          currentRowCount += 2;
         });
       });
+
+      // 若不足一頁 A4（或超過一頁時最後一頁未滿），自動補滿空白格仔至該頁底部
+      const remainder = currentRowCount % targetRowsPerPage;
+      const rowsToPad = (currentRowCount === 0)
+        ? targetRowsPerPage
+        : (remainder === 0 ? 0 : targetRowsPerPage - remainder);
+
+      for (let i = 0; i < rowsToPad; i++) {
+        rowsHtml += `<tr>${emptyCellsHtml}</tr>`;
+      }
 
       tbody.innerHTML = rowsHtml;
     }
