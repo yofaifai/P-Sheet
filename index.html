@@ -71,7 +71,7 @@
       width: 100%;
       border: 2px solid #000;
       font-family: "Courier New", Courier, monospace;
-      font-size: 11.5px;
+      font-size: 12px;
       line-height: 1.25;
     }
     .sheet-top {
@@ -81,7 +81,7 @@
       padding: 5px 10px;
       border-bottom: 1.5px solid #000;
       font-weight: bold;
-      font-size: 13.5px;
+      font-size: 14px;
     }
     .sheet-meta {
       display: grid;
@@ -89,7 +89,7 @@
       padding: 4px 10px;
       border-bottom: 2px solid #000;
       font-weight: bold;
-      font-size: 12.5px;
+      font-size: 13px;
     }
     table.main-table {
       width: 100%;
@@ -98,24 +98,23 @@
     }
     table.main-table th, table.main-table td {
       border: 1px solid #000;
-      padding: 1.5px 5px;
+      padding: 2px 5px;
       vertical-align: middle;
       word-wrap: break-word;
-      height: 19px;
+      height: 20px;
     }
     table.main-table th {
       text-align: center;
       font-weight: bold;
-      font-size: 10.5px;
+      font-size: 11px;
       background: #fafafa;
       border-bottom: 1.5px solid #000;
-      height: 20px;
     }
     .col-conn { width: 8%; text-align: center; font-weight: bold; }
     .col-std  { width: 6%; text-align: center; }
     .col-dstn { width: 6%; text-align: center; font-weight: bold; }
     .col-cls  { width: 4.5%; text-align: center; }
-    .col-prot { width: 53%; padding: 1.5px 8px !important; }
+    .col-prot { width: 53%; padding: 2px 8px !important; }
 
     .opt-row-inner {
       display: flex;
@@ -143,7 +142,7 @@
     .opt-pax {
       text-align: right;
       white-space: nowrap;
-      font-size: 11px;
+      font-size: 11.5px;
     }
 
     .conn-divider td {
@@ -154,22 +153,22 @@
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
       border-top: 1.5px solid #000;
-      min-height: 92px;
+      min-height: 104px;
     }
     .remark-box {
       border-right: 1.5px solid #000;
-      padding: 5px 10px;
+      padding: 6px 10px;
       display: flex;
       flex-direction: column;
     }
-    .remark-title { font-weight: bold; margin-bottom: 3px; }
+    .remark-title { font-weight: bold; margin-bottom: 4px; }
     .remark-content {
       flex: 1;
       white-space: pre-wrap;
-      font-size: 11.5px;
+      font-size: 12px;
     }
     .sign-box {
-      padding: 5px 12px;
+      padding: 6px 12px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -178,7 +177,7 @@
       display: flex;
       justify-content: space-between;
       margin-bottom: 3px;
-      font-size: 11.5px;
+      font-size: 12px;
     }
     .sign-line {
       border-bottom: 1px solid #000;
@@ -188,9 +187,9 @@
     }
     .disclaimer {
       text-align: right;
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: bold;
-      margin-top: 4px;
+      margin-top: 6px;
     }
 
     .edit-options-box {
@@ -264,7 +263,7 @@
         </div>
         <div>
           <label style="font-size:12px;">每頁 A4 總列數（自動補格）</label>
-          <input type="number" id="meta-rows-per-page" value="34" min="15" max="45" oninput="renderSheet()" />
+          <input type="number" id="meta-rows-per-page" value="32" min="15" max="45" oninput="renderSheet()" />
         </div>
         <div style="grid-column: 1 / -1;">
           <label style="font-size:12px;">REMARK（可留空）</label>
@@ -712,7 +711,7 @@
       document.getElementById("out-remark").textContent = document.getElementById("meta-remark").value;
 
       const tbody = document.getElementById("sheet-tbody");
-      const targetRowsPerPage = parseInt(document.getElementById("meta-rows-per-page").value, 10) || 34;
+      const targetRowsPerPage = parseInt(document.getElementById("meta-rows-per-page").value, 10) || 32;
 
       const emptyCellsHtml = `
         <td class="col-conn">&nbsp;</td>
