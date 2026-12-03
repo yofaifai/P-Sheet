@@ -49,6 +49,8 @@
     }
     .btn:hover { background: #004d4c; }
     .btn-secondary { background: #4a5568; }
+    .btn-logout { background: #dc2626; }
+    .btn-logout:hover { background: #b91c1c; }
     .btn-outline {
       background: #fff;
       color: #006564;
@@ -60,7 +62,13 @@
     }
 
     /* A4 Sheet Layout */
+    #sheets-container {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
     .sheet-wrapper {
+      width: 100%;
       max-width: 960px;
       margin: 0 auto;
       background: #fff;
@@ -101,7 +109,7 @@
       padding: 2px 5px;
       vertical-align: middle;
       word-wrap: break-word;
-      height: 20px;
+      height: 19px;
     }
     table.main-table th {
       text-align: center;
@@ -153,7 +161,7 @@
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
       border-top: 1.5px solid #000;
-      min-height: 104px;
+      min-height: 100px;
     }
     .remark-box {
       border-right: 1.5px solid #000;
@@ -208,8 +216,19 @@
     @media print {
       body { background: #fff; padding: 0; margin: 0; }
       #lock-screen, .no-print { display: none !important; }
-      .sheet-wrapper { box-shadow: none; padding: 0; max-width: 100%; }
-      @page { size: A4 portrait; margin: 8mm; }
+      #sheets-container { gap: 0; }
+      .sheet-wrapper {
+        box-shadow: none;
+        padding: 0;
+        max-width: 100%;
+        page-break-after: always;
+        break-after: page;
+      }
+      .sheet-wrapper:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      @page { size: A4 portrait; margin: 6mm; }
     }
   </style>
 </head>
@@ -250,20 +269,12 @@
           <input type="text" id="meta-date" placeholder="例如 01 DEC" oninput="renderSheet()" />
         </div>
         <div>
-          <label style="font-size:12px;">PAGE</label>
-          <input type="text" id="meta-page" value="ONE" oninput="renderSheet()" />
-        </div>
-        <div>
           <label style="font-size:12px;">FAX BY / STAFF</label>
           <input type="text" id="meta-fax" value="" oninput="renderSheet()" />
         </div>
         <div>
           <label style="font-size:12px;">TEL NO</label>
           <input type="text" id="meta-tel" value="" oninput="renderSheet()" />
-        </div>
-        <div>
-          <label style="font-size:12px;">每頁 A4 總列數（自動補格）</label>
-          <input type="number" id="meta-rows-per-page" value="32" min="15" max="45" oninput="renderSheet()" />
         </div>
         <div style="grid-column: 1 / -1;">
           <label style="font-size:12px;">REMARK（可留空）</label>
@@ -275,6 +286,7 @@
         <button class="btn" onclick="parseInput()">整理表格</button>
         <button class="btn btn-secondary" onclick="fetchOnlineSchedules()">網上搜尋下一班 CX 直航 & 最快 oneworld</button>
         <button class="btn" style="background:#1d4ed8;" onclick="window.print()">匯出 / 列印 PDF</button>
+        <button class="btn btn-logout" onclick="logout()">登出</button>
       </div>
 
       <!-- 選填：AirLabs API Key 供自動查網上航班 -->
@@ -293,61 +305,8 @@
       </div>
     </div>
 
-    <!-- 列印預覽區 -->
-    <div class="sheet-wrapper">
-      <div class="sheet">
-        <div class="sheet-top">
-          <div>ONLINE PROTECTION RECORD SHEET</div>
-          <div>DATE: <span id="out-date"></span> &nbsp;|&nbsp; PAGE: <span id="out-page">ONE</span></div>
-        </div>
-        <div class="sheet-meta">
-          <div>FLIGHT: <span id="out-flight"></span></div>
-          <div>STA: <span id="out-sta"></span></div>
-          <div>ETA: <span id="out-eta"></span></div>
-          <div></div>
-        </div>
-
-        <table class="main-table">
-          <thead>
-            <tr>
-              <th class="col-conn">CONN</th>
-              <th class="col-std">STD</th>
-              <th class="col-dstn">DSTN</th>
-              <th class="col-cls">FCL</th>
-              <th class="col-cls">CCL</th>
-              <th class="col-cls">PEY</th>
-              <th class="col-cls">YCL</th>
-              <th class="col-cls">INF</th>
-              <th class="col-cls">NTC</th>
-              <th class="col-prot">PROTECTION</th>
-            </tr>
-          </thead>
-          <tbody id="sheet-tbody">
-            <tr>
-              <td colspan="10" style="text-align:center; padding:24px; color:#666;">
-                請喺上方貼上 Excel 資料並撳「整理表格」
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div class="sheet-footer">
-          <div class="remark-box">
-            <div class="remark-title">REMARK</div>
-            <div class="remark-content" id="out-remark"></div>
-          </div>
-          <div class="sign-box">
-            <div>
-              <div class="sign-row"><span>Fax By:</span><span class="sign-line" id="out-fax">&nbsp;</span></div>
-              <div class="sign-row"><span>Tel No:</span><span class="sign-line" id="out-tel">&nbsp;</span></div>
-              <div class="sign-row"><span>Page No:</span><span class="sign-line">1</span></div>
-              <div class="sign-row"><span>Version No:</span><span class="sign-line">1</span></div>
-            </div>
-            <div class="disclaimer">Unofficial – For Reference Only</div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- 列印預覽區（支援自動多頁 A4） -->
+    <div id="sheets-container"></div>
   </div>
 
   <script>
@@ -355,6 +314,7 @@
     const PASSCODE = "faina";
     // ====================================
 
+    const ROWS_PER_PAGE = 42;
     const ONEWORLD = new Set(["CX","BA","JL","QF","QR","AA","AY","IB","MH","RJ","UL","AT","FJ","AS"]);
     let groupedData = [];
 
@@ -368,6 +328,14 @@
       }
     }
 
+    function logout() {
+      sessionStorage.removeItem("psheet_unlocked");
+      document.getElementById("pwd-input").value = "";
+      document.getElementById("pwd-msg").textContent = "";
+      document.getElementById("app").style.display = "none";
+      document.getElementById("lock-screen").style.display = "block";
+    }
+
     function showApp() {
       document.getElementById("lock-screen").style.display = "none";
       document.getElementById("app").style.display = "block";
@@ -376,427 +344,4 @@
       renderSheet();
     }
 
-    if (sessionStorage.getItem("psheet_unlocked") === "1") {
-      showApp();
-    }
-
-    function mapCabin(cls) {
-      const c = (cls || "").toUpperCase();
-      if (["F","A"].includes(c)) return "FCL";
-      if (["J","C","D","I","U"].includes(c)) return "CCL";
-      if (["W","R","E","T"].includes(c)) return "PEY";
-      return "YCL";
-    }
-
-    function parseSegment(segStr) {
-      const tokens = segStr.trim().split(/\s+/);
-      if (tokens.length < 6) return null;
-      const flt = tokens[0].toUpperCase();
-      const cls = tokens[1].toUpperCase();
-      const dateStr = tokens[2].toUpperCase();
-      const day = dateStr.slice(0, 2);
-      const route = tokens[3].toUpperCase().split("-");
-      const orig = route[0] || "";
-      const dest = route[1] || "";
-      const dep = tokens[4];
-      const arrRaw = tokens[5];
-      let arr = arrRaw;
-      if (arrRaw.includes("+1")) {
-        const nextDay = String(parseInt(day, 10) + 1).padStart(2, "0");
-        arr = arrRaw.replace("+1", "/" + nextDay);
-      }
-      return {
-        flt,
-        fltWithDay: `${flt}/${day}`,
-        cls,
-        day,
-        dateStr,
-        orig,
-        dest,
-        dep,
-        arr,
-        timeRange: `${dep}-${arr}`
-      };
-    }
-
-    function sortOptions(options) {
-      const copied = options.filter(o => o.isCopied);
-      const extra = options.filter(o => !o.isCopied);
-      return [...copied, ...extra];
-    }
-
-    function formatPaxCount(counts) {
-      const c = counts || { FCL: 0, CCL: 0, PEY: 0, YCL: 0 };
-      return `(${c.FCL || 0}/${c.CCL || 0}/${c.PEY || 0}/${c.YCL || 0})`;
-    }
-
-    function parseInput() {
-      const raw = document.getElementById("raw-input").value.trim();
-      if (!raw) return;
-
-      let records = [];
-      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(l => l !== "");
-
-      if (lines[0].includes("\t")) {
-        lines.forEach((line, idx) => {
-          const cols = line.split("\t");
-          if (idx === 0 && cols[0].toUpperCase() === "RLOC") return;
-          if (cols.length >= 5) {
-            records.push({
-              rloc: cols[0],
-              last: cols[1],
-              first: cols[2],
-              fromStr: cols[3],
-              toStr: cols[4]
-            });
-          }
-        });
-      } else {
-        let start = (lines[0].toUpperCase() === "RLOC") ? 5 : 0;
-        for (let i = start; i + 4 < lines.length; i += 5) {
-          records.push({
-            rloc: lines[i],
-            last: lines[i + 1],
-            first: lines[i + 2],
-            fromStr: lines[i + 3],
-            toStr: lines[i + 4]
-          });
-        }
-      }
-
-      const map = new Map();
-      let detectedInbound = null;
-
-      records.forEach(rec => {
-        const fromSegs = rec.fromStr.split("|").map(parseSegment).filter(Boolean);
-        const toSegs = rec.toStr.split("|").map(parseSegment).filter(Boolean);
-        if (!fromSegs.length) return;
-
-        let connSeg = fromSegs.find(s => s.orig === "HKG") || fromSegs[fromSegs.length - 1];
-        if (!detectedInbound && fromSegs.length > 1 && fromSegs[0].dest === "HKG") {
-          detectedInbound = fromSegs[0];
-        }
-
-        const key = `${connSeg.flt}|${connSeg.dep}|${connSeg.dest}`;
-        if (!map.has(key)) {
-          map.set(key, {
-            conn: connSeg.flt,
-            std: connSeg.dep,
-            dstn: connSeg.dest,
-            dateStr: connSeg.dateStr,
-            FCL: 0, CCL: 0, PEY: 0, YCL: 0, INF: 0, NTC: 0,
-            options: [],
-            optionMap: new Map()
-          });
-        }
-
-        const group = map.get(key);
-        const cabin = mapCabin(connSeg.cls);
-        group[cabin] += 1;
-
-        if (toSegs.length > 0) {
-          const optSig = toSegs.map(s => `${s.fltWithDay}_${s.dest}_${s.timeRange}`).join(" > ");
-          if (!group.optionMap.has(optSig)) {
-            const newOpt = {
-              isCopied: true,
-              source: "Copied",
-              counts: { FCL: 0, CCL: 0, PEY: 0, YCL: 0 },
-              legs: toSegs.map(s => ({
-                flt: s.fltWithDay,
-                dest: s.dest,
-                time: s.timeRange
-              }))
-            };
-            group.optionMap.set(optSig, newOpt);
-            group.options.push(newOpt);
-          }
-          const optCabin = mapCabin(toSegs[0].cls || connSeg.cls);
-          group.optionMap.get(optSig).counts[optCabin] += 1;
-        }
-      });
-
-      if (detectedInbound) {
-        if (!document.getElementById("meta-flight").value) {
-          document.getElementById("meta-flight").value = detectedInbound.flt;
-        }
-        if (!document.getElementById("meta-sta").value) {
-          document.getElementById("meta-sta").value = detectedInbound.arr.split("/")[0];
-        }
-      }
-      if (records.length > 0 && !document.getElementById("meta-date").value) {
-        const firstGroup = Array.from(map.values())[0];
-        if (firstGroup && firstGroup.dateStr) {
-          document.getElementById("meta-date").value = firstGroup.dateStr.slice(0, 2) + " " + firstGroup.dateStr.slice(2, 5);
-        }
-      }
-
-      groupedData = Array.from(map.values()).map(g => {
-        g.options = sortOptions(g.options);
-        return g;
-      });
-      renderAdminPanel();
-      renderSheet();
-    }
-
-    function renderAdminPanel() {
-      const box = document.getElementById("admin-options-container");
-      const list = document.getElementById("admin-options-list");
-      if (!groupedData.length) {
-        box.style.display = "none";
-        return;
-      }
-      box.style.display = "block";
-      list.innerHTML = groupedData.map((g, gIdx) => {
-        g.options = sortOptions(g.options);
-        const optsHtml = g.options.map((opt, oIdx) => {
-          const label = opt.legs.map(l => `${l.flt} ${l.dest} ${l.time}`).join(" / ");
-          const paxStr = formatPaxCount(opt.counts);
-          const styleStr = opt.isCopied ? "font-weight:bold; font-style:normal;" : "font-weight:normal; font-style:italic;";
-          return `<div style="font-size:12px; margin:3px 0; display:flex; justify-content:space-between; align-items:center;">
-            <span style="${styleStr}">[${opt.source}] ${label} &nbsp; ${paxStr}</span>
-            <button class="btn-outline" style="color:#dc2626; border-color:#dc2626;" onclick="removeOption(${gIdx}, ${oIdx})">刪除</button>
-          </div>`;
-        }).join("");
-
-        return `<div class="flight-admin-card">
-          <div style="font-weight:bold; font-size:13px;">${g.conn} (STD ${g.std} → ${g.dstn})</div>
-          ${optsHtml}
-          <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <input type="text" id="add-opt-${gIdx}" style="max-width:300px; padding:4px 8px; font-size:12px;" placeholder="加額外選項例: CX713/01 BKK 1215-1420" />
-            <input type="text" id="add-pax-${gIdx}" style="max-width:110px; padding:4px 8px; font-size:12px;" placeholder="F/J/W/Y 例 0/0/0/1" />
-            <select id="add-type-${gIdx}" style="font-size:12px; padding:4px;">
-              <option value="Next CX Direct">下一班 CX 直航（斜體後排）</option>
-              <option value="Fastest oneworld">最快 oneworld（斜體後排）</option>
-              <option value="Extra">其他額外選項（斜體後排）</option>
-            </select>
-            <button class="btn-outline" onclick="addManualOption(${gIdx})">+ 加入</button>
-          </div>
-        </div>`;
-      }).join("");
-    }
-
-    function removeOption(gIdx, oIdx) {
-      groupedData[gIdx].options.splice(oIdx, 1);
-      groupedData[gIdx].options = sortOptions(groupedData[gIdx].options);
-      renderAdminPanel();
-      renderSheet();
-    }
-
-    function addManualOption(gIdx) {
-      const raw = document.getElementById(`add-opt-${gIdx}`).value.trim();
-      const paxRaw = document.getElementById(`add-pax-${gIdx}`).value.trim();
-      const tag = document.getElementById(`add-type-${gIdx}`).value;
-      if (!raw) return;
-
-      const paxParts = paxRaw.replace(/[()]/g, "").split("/").map(n => parseInt(n, 10) || 0);
-      const counts = {
-        FCL: paxParts[0] || 0,
-        CCL: paxParts[1] || 0,
-        PEY: paxParts[2] || 0,
-        YCL: paxParts[3] || 0
-      };
-
-      const legs = raw.split("|").map(part => {
-        const p = part.trim().split(/\s+/);
-        return {
-          flt: (p[0] || "").toUpperCase(),
-          dest: (p[1] || "").toUpperCase(),
-          time: p[2] || ""
-        };
-      });
-
-      groupedData[gIdx].options.push({ isCopied: false, source: tag, counts, legs });
-      groupedData[gIdx].options = sortOptions(groupedData[gIdx].options);
-      document.getElementById(`add-opt-${gIdx}`).value = "";
-      document.getElementById(`add-pax-${gIdx}`).value = "";
-      renderAdminPanel();
-      renderSheet();
-    }
-
-    async function fetchOnlineSchedules() {
-      const apiKey = document.getElementById("api-key").value.trim();
-      const statusEl = document.getElementById("api-status");
-      if (!groupedData.length) {
-        statusEl.textContent = "請先貼上並整理 Excel 資料。";
-        return;
-      }
-      if (!apiKey) {
-        statusEl.textContent = "未輸入 AirLabs API Key。你可以免費註冊 AirLabs 填入 Key，或者直接喺下面手動追加選項。";
-        return;
-      }
-
-      statusEl.textContent = "正在查詢香港機場出發航班及 oneworld 接駁（Operating Flight No.）...";
-      try {
-        const res = await fetch(`https://airlabs.co/api/v9/schedules?dep_iata=HKG&api_key=${encodeURIComponent(apiKey)}`);
-        const data = await res.json();
-        if (!data.response) {
-          statusEl.textContent = "API 查詢失敗或額度已滿，請檢查 API Key。";
-          return;
-        }
-        const schedules = data.response;
-
-        groupedData.forEach(g => {
-          const existingFlts = new Set();
-          g.options.forEach(o => o.legs.forEach(l => existingFlts.add(l.flt.split("/")[0])));
-
-          const candidates = schedules.filter(s =>
-            s.arr_iata === g.dstn &&
-            !s.cs_flight_iata &&
-            s.dep_time &&
-            s.arr_time
-          );
-
-          const nextCX = candidates.find(s =>
-            s.airline_iata === "CX" &&
-            !existingFlts.has(s.flight_iata) &&
-            s.dep_time.slice(11, 16).replace(":", "") > g.std
-          );
-
-          if (nextCX) {
-            const depHHMM = nextCX.dep_time.slice(11, 16).replace(":", "");
-            const arrHHMM = nextCX.arr_time.slice(11, 16).replace(":", "");
-            const day = nextCX.dep_time.slice(8, 10);
-            g.options.push({
-              isCopied: false,
-              source: "Next CX Direct",
-              counts: { FCL: 0, CCL: 0, PEY: 0, YCL: 0 },
-              legs: [{
-                flt: `${nextCX.flight_iata}/${day}`,
-                dest: g.dstn,
-                time: `${depHHMM}-${arrHHMM}`
-              }]
-            });
-            existingFlts.add(nextCX.flight_iata);
-          }
-
-          const fastestOW = candidates
-            .filter(s => ONEWORLD.has(s.airline_iata) && !existingFlts.has(s.flight_iata) && s.dep_time.slice(11, 16).replace(":", "") > g.std)
-            .sort((a, b) => a.arr_time.localeCompare(b.arr_time))[0];
-
-          if (fastestOW) {
-            const depHHMM = fastestOW.dep_time.slice(11, 16).replace(":", "");
-            const arrHHMM = fastestOW.arr_time.slice(11, 16).replace(":", "");
-            const day = fastestOW.dep_time.slice(8, 10);
-            g.options.push({
-              isCopied: false,
-              source: "Fastest oneworld",
-              counts: { FCL: 0, CCL: 0, PEY: 0, YCL: 0 },
-              legs: [{
-                flt: `${fastestOW.flight_iata}/${day}`,
-                dest: g.dstn,
-                time: `${depHHMM}-${arrHHMM}`
-              }]
-            });
-          }
-
-          g.options = sortOptions(g.options);
-        });
-
-        statusEl.textContent = "已完成查詢並排喺原有選項後邊（斜體顯示）。";
-        renderAdminPanel();
-        renderSheet();
-      } catch (e) {
-        statusEl.textContent = "網絡或瀏覽器連線受限，請改用下方手動追加選項。";
-      }
-    }
-
-    function renderSheet() {
-      document.getElementById("out-flight").textContent = document.getElementById("meta-flight").value;
-      document.getElementById("out-sta").textContent = document.getElementById("meta-sta").value;
-      document.getElementById("out-eta").textContent = document.getElementById("meta-eta").value;
-      document.getElementById("out-date").textContent = document.getElementById("meta-date").value;
-      document.getElementById("out-page").textContent = document.getElementById("meta-page").value || "ONE";
-      document.getElementById("out-fax").innerHTML = document.getElementById("meta-fax").value || "&nbsp;";
-      document.getElementById("out-tel").innerHTML = document.getElementById("meta-tel").value || "&nbsp;";
-      document.getElementById("out-remark").textContent = document.getElementById("meta-remark").value;
-
-      const tbody = document.getElementById("sheet-tbody");
-      const targetRowsPerPage = parseInt(document.getElementById("meta-rows-per-page").value, 10) || 32;
-
-      const emptyCellsHtml = `
-        <td class="col-conn">&nbsp;</td>
-        <td class="col-std">&nbsp;</td>
-        <td class="col-dstn">&nbsp;</td>
-        <td class="col-cls">&nbsp;</td>
-        <td class="col-cls">&nbsp;</td>
-        <td class="col-cls">&nbsp;</td>
-        <td class="col-cls">&nbsp;</td>
-        <td class="col-cls">&nbsp;</td>
-        <td class="col-cls">&nbsp;</td>
-        <td class="col-prot">&nbsp;</td>
-      `;
-
-      let rowsHtml = "";
-      let currentRowCount = 0;
-
-      groupedData.forEach(g => {
-        const sortedOpts = sortOptions(g.options);
-        const opts = sortedOpts.length
-          ? sortedOpts
-          : [{ isCopied: true, counts: { FCL: 0, CCL: 0, PEY: 0, YCL: 0 }, legs: [{ flt: "", dest: g.dstn, time: "" }] }];
-
-        opts.forEach((opt, optIdx) => {
-          const styleClass = opt.isCopied ? "opt-copied" : "opt-extra";
-          const paxText = formatPaxCount(opt.counts);
-
-          opt.legs.forEach((leg, legIdx) => {
-            const isFirstRowOfGroup = (optIdx === 0 && legIdx === 0);
-            const leftCells = isFirstRowOfGroup
-              ? `<td class="col-conn">${g.conn}</td>
-                 <td class="col-std">${g.std}</td>
-                 <td class="col-dstn">${g.dstn}</td>
-                 <td class="col-cls">${g.FCL || ""}</td>
-                 <td class="col-cls">${g.CCL || ""}</td>
-                 <td class="col-cls">${g.PEY || ""}</td>
-                 <td class="col-cls">${g.YCL || ""}</td>
-                 <td class="col-cls">${g.INF || ""}</td>
-                 <td class="col-cls">${g.NTC || ""}</td>`
-              : `<td class="col-conn">&nbsp;</td>
-                 <td class="col-std">&nbsp;</td>
-                 <td class="col-dstn">&nbsp;</td>
-                 <td class="col-cls">&nbsp;</td>
-                 <td class="col-cls">&nbsp;</td>
-                 <td class="col-cls">&nbsp;</td>
-                 <td class="col-cls">&nbsp;</td>
-                 <td class="col-cls">&nbsp;</td>
-                 <td class="col-cls">&nbsp;</td>`;
-
-            const rightPax = (legIdx === 0) ? `<span class="opt-pax">${paxText}</span>` : `<span class="opt-pax"></span>`;
-
-            rowsHtml += `<tr>
-              ${leftCells}
-              <td class="col-prot ${styleClass}">
-                <div class="opt-row-inner">
-                  <div class="opt-left">
-                    <span class="opt-flt">${leg.flt}</span>
-                    <span class="opt-dst">${leg.dest}</span>
-                    <span class="opt-tim">${leg.time}</span>
-                  </div>
-                  ${rightPax}
-                </div>
-              </td>
-            </tr>`;
-            currentRowCount += 1;
-          });
-
-          const isLastOptOfGroup = (optIdx === opts.length - 1);
-          rowsHtml += `<tr>${emptyCellsHtml}</tr>`;
-          rowsHtml += `<tr class="${isLastOptOfGroup ? "conn-divider" : ""}">${emptyCellsHtml}</tr>`;
-          currentRowCount += 2;
-        });
-      });
-
-      const remainder = currentRowCount % targetRowsPerPage;
-      const rowsToPad = (currentRowCount === 0)
-        ? targetRowsPerPage
-        : (remainder === 0 ? 0 : targetRowsPerPage - remainder);
-
-      for (let i = 0; i < rowsToPad; i++) {
-        rowsHtml += `<tr>${emptyCellsHtml}</tr>`;
-      }
-
-      tbody.innerHTML = rowsHtml;
-    }
-  </script>
-</body>
-</html>
+    if (session
