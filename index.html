@@ -67,6 +67,12 @@
       padding: 18px;
       box-shadow: 0 2px 8px rgba(0,0,0,0.08);
     }
+    .sheet-page {
+      margin-bottom: 28px;
+    }
+    .sheet-page:last-child {
+      margin-bottom: 0;
+    }
     .sheet {
       width: 100%;
       border: 2px solid #000;
@@ -209,6 +215,15 @@
       body { background: #fff; padding: 0; margin: 0; }
       #lock-screen, .no-print { display: none !important; }
       .sheet-wrapper { box-shadow: none; padding: 0; max-width: 100%; }
+      .sheet-page {
+        margin-bottom: 0;
+        page-break-after: always;
+        break-after: page;
+      }
+      .sheet-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
       @page { size: A4 portrait; margin: 8mm; }
     }
   </style>
@@ -250,20 +265,12 @@
           <input type="text" id="meta-date" placeholder="例如 01 DEC" oninput="renderSheet()" />
         </div>
         <div>
-          <label style="font-size:12px;">PAGE</label>
-          <input type="text" id="meta-page" value="ONE" oninput="renderSheet()" />
-        </div>
-        <div>
           <label style="font-size:12px;">FAX BY / STAFF</label>
           <input type="text" id="meta-fax" value="" oninput="renderSheet()" />
         </div>
         <div>
           <label style="font-size:12px;">TEL NO</label>
           <input type="text" id="meta-tel" value="" oninput="renderSheet()" />
-        </div>
-        <div>
-          <label style="font-size:12px;">每頁 A4 總列數（自動補格）</label>
-          <input type="number" id="meta-rows-per-page" value="32" min="15" max="45" oninput="renderSheet()" />
         </div>
         <div style="grid-column: 1 / -1;">
           <label style="font-size:12px;">REMARK（可留空）</label>
@@ -275,6 +282,7 @@
         <button class="btn" onclick="parseInput()">整理表格</button>
         <button class="btn btn-secondary" onclick="fetchOnlineSchedules()">網上搜尋下一班 CX 直航 & 最快 oneworld</button>
         <button class="btn" style="background:#1d4ed8;" onclick="window.print()">匯出 / 列印 PDF</button>
+        <button class="btn" style="background:#dc2626;" onclick="logout()">登出</button>
       </div>
 
       <!-- 選填：AirLabs API Key 供自動查網上航班 -->
@@ -293,61 +301,8 @@
       </div>
     </div>
 
-    <!-- 列印預覽區 -->
-    <div class="sheet-wrapper">
-      <div class="sheet">
-        <div class="sheet-top">
-          <div>ONLINE PROTECTION RECORD SHEET</div>
-          <div>DATE: <span id="out-date"></span> &nbsp;|&nbsp; PAGE: <span id="out-page">ONE</span></div>
-        </div>
-        <div class="sheet-meta">
-          <div>FLIGHT: <span id="out-flight"></span></div>
-          <div>STA: <span id="out-sta"></span></div>
-          <div>ETA: <span id="out-eta"></span></div>
-          <div></div>
-        </div>
-
-        <table class="main-table">
-          <thead>
-            <tr>
-              <th class="col-conn">CONN</th>
-              <th class="col-std">STD</th>
-              <th class="col-dstn">DSTN</th>
-              <th class="col-cls">FCL</th>
-              <th class="col-cls">CCL</th>
-              <th class="col-cls">PEY</th>
-              <th class="col-cls">YCL</th>
-              <th class="col-cls">INF</th>
-              <th class="col-cls">NTC</th>
-              <th class="col-prot">PROTECTION</th>
-            </tr>
-          </thead>
-          <tbody id="sheet-tbody">
-            <tr>
-              <td colspan="10" style="text-align:center; padding:24px; color:#666;">
-                請喺上方貼上 Excel 資料並撳「整理表格」
-              </td>
-            </tr>
-          </tbody>
-        </table>
-
-        <div class="sheet-footer">
-          <div class="remark-box">
-            <div class="remark-title">REMARK</div>
-            <div class="remark-content" id="out-remark"></div>
-          </div>
-          <div class="sign-box">
-            <div>
-              <div class="sign-row"><span>Fax By:</span><span class="sign-line" id="out-fax">&nbsp;</span></div>
-              <div class="sign-row"><span>Tel No:</span><span class="sign-line" id="out-tel">&nbsp;</span></div>
-              <div class="sign-row"><span>Page No:</span><span class="sign-line">1</span></div>
-              <div class="sign-row"><span>Version No:</span><span class="sign-line">1</span></div>
-            </div>
-            <div class="disclaimer">Unofficial – For Reference Only</div>
-          </div>
-        </div>
-      </div>
-    </div>
+    <!-- 列印預覽區（固定每頁 42 列，超出自動分頁） -->
+    <div class="sheet-wrapper" id="sheets-container"></div>
   </div>
 
   <script>
@@ -355,6 +310,7 @@
     const PASSCODE = "faina";
     // ====================================
 
+    const ROWS_PER_PAGE = 42;
     const ONEWORLD = new Set(["CX","BA","JL","QF","QR","AA","AY","IB","MH","RJ","UL","AT","FJ","AS"]);
     let groupedData = [];
 
@@ -366,6 +322,31 @@
       } else {
         document.getElementById("pwd-msg").textContent = "密碼錯誤，請再試一次。";
       }
+    }
+
+    function logout() {
+      sessionStorage.removeItem("psheet_unlocked");
+      document.getElementById("pwd-input").value = "";
+      document.getElementById("pwd-msg").textContent = "";
+      document.getElementById("app").style.display = "none";
+      document.getElementById("lock-screen").style.display = "block";
+    }
+
+    function numberToPageWord(num) {
+      const words = [
+        "", "ONE", "TWO", "THREE", "FOUR", "FIVE",
+        "SIX", "SEVEN", "EIGHT", "NINE", "TEN",
+        "ELEVEN", "TWELVE", "THIRTEEN", "FOURTEEN", "FIFTEEN"
+      ];
+      return words[num] || String(num);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     function showApp() {
@@ -701,17 +682,14 @@
     }
 
     function renderSheet() {
-      document.getElementById("out-flight").textContent = document.getElementById("meta-flight").value;
-      document.getElementById("out-sta").textContent = document.getElementById("meta-sta").value;
-      document.getElementById("out-eta").textContent = document.getElementById("meta-eta").value;
-      document.getElementById("out-date").textContent = document.getElementById("meta-date").value;
-      document.getElementById("out-page").textContent = document.getElementById("meta-page").value || "ONE";
-      document.getElementById("out-fax").innerHTML = document.getElementById("meta-fax").value || "&nbsp;";
-      document.getElementById("out-tel").innerHTML = document.getElementById("meta-tel").value || "&nbsp;";
-      document.getElementById("out-remark").textContent = document.getElementById("meta-remark").value;
-
-      const tbody = document.getElementById("sheet-tbody");
-      const targetRowsPerPage = parseInt(document.getElementById("meta-rows-per-page").value, 10) || 32;
+      const container = document.getElementById("sheets-container");
+      const metaFlight = escapeHtml(document.getElementById("meta-flight").value);
+      const metaSta = escapeHtml(document.getElementById("meta-sta").value);
+      const metaEta = escapeHtml(document.getElementById("meta-eta").value);
+      const metaDate = escapeHtml(document.getElementById("meta-date").value);
+      const metaFax = escapeHtml(document.getElementById("meta-fax").value) || "&nbsp;";
+      const metaTel = escapeHtml(document.getElementById("meta-tel").value) || "&nbsp;";
+      const metaRemark = escapeHtml(document.getElementById("meta-remark").value);
 
       const emptyCellsHtml = `
         <td class="col-conn">&nbsp;</td>
@@ -725,9 +703,10 @@
         <td class="col-cls">&nbsp;</td>
         <td class="col-prot">&nbsp;</td>
       `;
+      const emptyRowHtml = `<tr>${emptyCellsHtml}</tr>`;
 
-      let rowsHtml = "";
-      let currentRowCount = 0;
+      // 1. 收集所有資料列
+      const allRows = [];
 
       groupedData.forEach(g => {
         const sortedOpts = sortOptions(g.options);
@@ -742,9 +721,9 @@
           opt.legs.forEach((leg, legIdx) => {
             const isFirstRowOfGroup = (optIdx === 0 && legIdx === 0);
             const leftCells = isFirstRowOfGroup
-              ? `<td class="col-conn">${g.conn}</td>
-                 <td class="col-std">${g.std}</td>
-                 <td class="col-dstn">${g.dstn}</td>
+              ? `<td class="col-conn">${escapeHtml(g.conn)}</td>
+                 <td class="col-std">${escapeHtml(g.std)}</td>
+                 <td class="col-dstn">${escapeHtml(g.dstn)}</td>
                  <td class="col-cls">${g.FCL || ""}</td>
                  <td class="col-cls">${g.CCL || ""}</td>
                  <td class="col-cls">${g.PEY || ""}</td>
@@ -763,39 +742,105 @@
 
             const rightPax = (legIdx === 0) ? `<span class="opt-pax">${paxText}</span>` : `<span class="opt-pax"></span>`;
 
-            rowsHtml += `<tr>
+            allRows.push(`<tr>
               ${leftCells}
               <td class="col-prot ${styleClass}">
                 <div class="opt-row-inner">
                   <div class="opt-left">
-                    <span class="opt-flt">${leg.flt}</span>
-                    <span class="opt-dst">${leg.dest}</span>
-                    <span class="opt-tim">${leg.time}</span>
+                    <span class="opt-flt">${escapeHtml(leg.flt)}</span>
+                    <span class="opt-dst">${escapeHtml(leg.dest)}</span>
+                    <span class="opt-tim">${escapeHtml(leg.time)}</span>
                   </div>
                   ${rightPax}
                 </div>
               </td>
-            </tr>`;
-            currentRowCount += 1;
+            </tr>`);
           });
 
           const isLastOptOfGroup = (optIdx === opts.length - 1);
-          rowsHtml += `<tr>${emptyCellsHtml}</tr>`;
-          rowsHtml += `<tr class="${isLastOptOfGroup ? "conn-divider" : ""}">${emptyCellsHtml}</tr>`;
-          currentRowCount += 2;
+          allRows.push(emptyRowHtml);
+          allRows.push(`<tr class="${isLastOptOfGroup ? "conn-divider" : ""}">${emptyCellsHtml}</tr>`);
         });
       });
 
-      const remainder = currentRowCount % targetRowsPerPage;
-      const rowsToPad = (currentRowCount === 0)
-        ? targetRowsPerPage
-        : (remainder === 0 ? 0 : targetRowsPerPage - remainder);
-
-      for (let i = 0; i < rowsToPad; i++) {
-        rowsHtml += `<tr>${emptyCellsHtml}</tr>`;
+      // 2. 按每 42 列分頁（不足 42 列自動補空行）
+      const pages = [];
+      if (allRows.length === 0) {
+        const blankPage = [
+          `<tr><td colspan="10" style="text-align:center; padding:24px; color:#666;">請喺上方貼上 Excel 資料並撳「整理表格」</td></tr>`
+        ];
+        while (blankPage.length < ROWS_PER_PAGE) {
+          blankPage.push(emptyRowHtml);
+        }
+        pages.push(blankPage);
+      } else {
+        for (let i = 0; i < allRows.length; i += ROWS_PER_PAGE) {
+          const chunk = allRows.slice(i, i + ROWS_PER_PAGE);
+          while (chunk.length < ROWS_PER_PAGE) {
+            chunk.push(emptyRowHtml);
+          }
+          pages.push(chunk);
+        }
       }
 
-      tbody.innerHTML = rowsHtml;
+      // 3. 為每一頁加上完整頁首（最高 3 列標題）及頁尾（最低兩大格），並自動編排 PAGE
+      container.innerHTML = pages.map((pageRows, idx) => {
+        const pageNum = idx + 1;
+        const pageWord = numberToPageWord(pageNum);
+
+        return `
+          <div class="sheet-page">
+            <div class="sheet">
+              <div class="sheet-top">
+                <div>ONLINE PROTECTION RECORD SHEET</div>
+                <div>DATE: <span>${metaDate}</span> &nbsp;|&nbsp; PAGE: <span>${pageWord}</span></div>
+              </div>
+              <div class="sheet-meta">
+                <div>FLIGHT: <span>${metaFlight}</span></div>
+                <div>STA: <span>${metaSta}</span></div>
+                <div>ETA: <span>${metaEta}</span></div>
+                <div></div>
+              </div>
+
+              <table class="main-table">
+                <thead>
+                  <tr>
+                    <th class="col-conn">CONN</th>
+                    <th class="col-std">STD</th>
+                    <th class="col-dstn">DSTN</th>
+                    <th class="col-cls">FCL</th>
+                    <th class="col-cls">CCL</th>
+                    <th class="col-cls">PEY</th>
+                    <th class="col-cls">YCL</th>
+                    <th class="col-cls">INF</th>
+                    <th class="col-cls">NTC</th>
+                    <th class="col-prot">PROTECTION</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${pageRows.join("")}
+                </tbody>
+              </table>
+
+              <div class="sheet-footer">
+                <div class="remark-box">
+                  <div class="remark-title">REMARK</div>
+                  <div class="remark-content">${metaRemark}</div>
+                </div>
+                <div class="sign-box">
+                  <div>
+                    <div class="sign-row"><span>Fax By:</span><span class="sign-line">${metaFax}</span></div>
+                    <div class="sign-row"><span>Tel No:</span><span class="sign-line">${metaTel}</span></div>
+                    <div class="sign-row"><span>Page No:</span><span class="sign-line">${pageNum}</span></div>
+                    <div class="sign-row"><span>Version No:</span><span class="sign-line">1</span></div>
+                  </div>
+                  <div class="disclaimer">Unofficial – For Reference Only</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
     }
   </script>
 </body>
