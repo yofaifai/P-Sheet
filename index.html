@@ -48,6 +48,7 @@
       font-weight: 600;
     }
     .btn:hover { background: #004d4c; }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-secondary { background: #4a5568; }
     .btn-outline {
       background: #fff;
@@ -287,7 +288,7 @@
 
       <!-- 選填：AirLabs API Key 供自動查網上航班 -->
       <details style="margin-top:10px; font-size:12px; color:#475569;">
-        <summary style="cursor:pointer; font-weight:600;">網上航班查詢設定（AirLabs 免費 API Key，亦可下面手動加 Option）</summary>
+        <summary style="cursor:pointer; font-weight:600;">網上航班查詢設定（AirLabs 免費 API Key，輸入 Flight No. 與日期即可自動查時間與目的地）</summary>
         <div style="margin-top:6px; display:flex; gap:8px; max-width:480px;">
           <input type="text" id="api-key" placeholder="貼上 AirLabs API Key（會自動儲存在瀏覽器）" onchange="localStorage.setItem('airlabs_key', this.value)" />
         </div>
@@ -296,7 +297,7 @@
 
       <!-- 每班機獨立增刪 Option 區 -->
       <div id="admin-options-container" class="edit-options-box" style="display:none;">
-        <div style="font-size:13px; font-weight:600; margin-bottom:6px;">各航班 Protection Options 管理（括號為 FCL/CCL/PEY/YCL 轉機人數；粗體＝原有 Copy 選項，斜體＝網上／額外選項）：</div>
+        <div style="font-size:13px; font-weight:600; margin-bottom:6px;">各航班 Protection Options 管理（粗體＝原有 Copy 選項，斜體＝網上／額外選項，額外選項不顯示人數括號）：</div>
         <div id="admin-options-list"></div>
       </div>
     </div>
@@ -406,7 +407,8 @@
       return [...copied, ...extra];
     }
 
-    function formatPaxCount(counts) {
+    function formatPaxCount(counts, isCopied = true) {
+      if (!isCopied) return "";
       const c = counts || { FCL: 0, CCL: 0, PEY: 0, YCL: 0 };
       return `(${c.FCL || 0}/${c.CCL || 0}/${c.PEY || 0}/${c.YCL || 0})`;
     }
@@ -531,10 +533,10 @@
         g.options = sortOptions(g.options);
         const optsHtml = g.options.map((opt, oIdx) => {
           const label = opt.legs.map(l => `${l.flt} ${l.dest} ${l.time}`).join(" / ");
-          const paxStr = formatPaxCount(opt.counts);
+          const paxStr = formatPaxCount(opt.counts, opt.isCopied);
           const styleStr = opt.isCopied ? "font-weight:bold; font-style:normal;" : "font-weight:normal; font-style:italic;";
           return `<div style="font-size:12px; margin:3px 0; display:flex; justify-content:space-between; align-items:center;">
-            <span style="${styleStr}">[${opt.source}] ${label} &nbsp; ${paxStr}</span>
+            <span style="${styleStr}">[${opt.source}] ${label}${paxStr ? " &nbsp; " + paxStr : ""}</span>
             <button class="btn-outline" style="color:#dc2626; border-color:#dc2626;" onclick="removeOption(${gIdx}, ${oIdx})">刪除</button>
           </div>`;
         }).join("");
@@ -542,18 +544,48 @@
         return `<div class="flight-admin-card">
           <div style="font-weight:bold; font-size:13px;">${g.conn} (STD ${g.std} → ${g.dstn})</div>
           ${optsHtml}
-          <div style="margin-top:6px; display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-            <input type="text" id="add-opt-${gIdx}" style="max-width:300px; padding:4px 8px; font-size:12px;" placeholder="加額外選項例: CX713/01 BKK 1215-1420" />
-            <input type="text" id="add-pax-${gIdx}" style="max-width:110px; padding:4px 8px; font-size:12px;" placeholder="F/J/W/Y 例 0/0/0/1" />
-            <select id="add-type-${gIdx}" style="font-size:12px; padding:4px;">
-              <option value="Next CX Direct">下一班 CX 直航（斜體後排）</option>
-              <option value="Fastest oneworld">最快 oneworld（斜體後排）</option>
-              <option value="Extra">其他額外選項（斜體後排）</option>
-            </select>
-            <button class="btn-outline" onclick="addManualOption(${gIdx})">+ 加入</button>
+          <div style="margin-top:8px; padding:8px; background:#fff; border:1px solid #e2e8f0; border-radius:4px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+              <label style="font-size:12px; font-weight:600;">新增選項程數：</label>
+              <select id="leg-count-${gIdx}" style="font-size:12px; padding:4px 8px;" onchange="renderLegInputs(${gIdx})">
+                <option value="1">1 程（直航）</option>
+                <option value="2">2 程（轉機 1 次）</option>
+                <option value="3">3 程（轉機 2 次）</option>
+              </select>
+              <select id="add-type-${gIdx}" style="font-size:12px; padding:4px 8px;">
+                <option value="Next CX Direct">下一班 CX 直航（斜體後排）</option>
+                <option value="Fastest oneworld">最快 oneworld（斜體後排）</option>
+                <option value="Extra">其他額外選項（斜體後排）</option>
+              </select>
+              <button class="btn-outline" id="add-btn-${gIdx}" onclick="addManualOption(${gIdx})">+ 查詢並加入</button>
+            </div>
+            <div id="leg-inputs-${gIdx}"></div>
+            <div id="add-msg-${gIdx}" style="font-size:12px; color:#0f766e; margin-top:4px;"></div>
           </div>
         </div>`;
       }).join("");
+
+      groupedData.forEach((_, gIdx) => renderLegInputs(gIdx));
+    }
+
+    function renderLegInputs(gIdx) {
+      const count = parseInt(document.getElementById(`leg-count-${gIdx}`).value, 10) || 1;
+      const container = document.getElementById(`leg-inputs-${gIdx}`);
+      const defaultDay = (document.getElementById("meta-date").value || "").trim().slice(0, 2);
+
+      let html = "";
+      for (let i = 1; i <= count; i++) {
+        html += `
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:5px;">
+            <span style="font-size:12px; font-weight:600; width:46px;">第 ${i} 程:</span>
+            <input type="text" id="leg-flt-${gIdx}-${i}" style="max-width:125px; padding:4px 8px; font-size:12px;" placeholder="Flight No. 例 CX713" />
+            <input type="text" id="leg-day-${gIdx}-${i}" value="${escapeHtml(defaultDay)}" style="max-width:85px; padding:4px 8px; font-size:12px;" placeholder="日期 例 02" />
+            <input type="text" id="leg-dest-${gIdx}-${i}" style="max-width:100px; padding:4px 8px; font-size:12px;" placeholder="DSTN (自動)" />
+            <input type="text" id="leg-time-${gIdx}-${i}" style="max-width:140px; padding:4px 8px; font-size:12px;" placeholder="時間 (自動查)" />
+          </div>
+        `;
+      }
+      container.innerHTML = html;
     }
 
     function removeOption(gIdx, oIdx) {
@@ -563,35 +595,114 @@
       renderSheet();
     }
 
-    function addManualOption(gIdx) {
-      const raw = document.getElementById(`add-opt-${gIdx}`).value.trim();
-      const paxRaw = document.getElementById(`add-pax-${gIdx}`).value.trim();
-      const tag = document.getElementById(`add-type-${gIdx}`).value;
-      if (!raw) return;
+    async function lookupFlightSchedule(fltCode, dayStr, apiKey) {
+      const cleanFlt = fltCode.replace(/\s+/g, "").toUpperCase();
+      const day = dayStr.padStart(2, "0");
+      const res = await fetch(`https://airlabs.co/api/v9/schedules?flight_iata=${encodeURIComponent(cleanFlt)}&api_key=${encodeURIComponent(apiKey)}`);
+      const data = await res.json();
+      if (!data.response || !data.response.length) return null;
 
-      const paxParts = paxRaw.replace(/[()]/g, "").split("/").map(n => parseInt(n, 10) || 0);
-      const counts = {
-        FCL: paxParts[0] || 0,
-        CCL: paxParts[1] || 0,
-        PEY: paxParts[2] || 0,
-        YCL: paxParts[3] || 0
+      const matched = data.response.find(s => !s.cs_flight_iata && s.dep_time && s.dep_time.slice(8, 10) === day)
+                   || data.response.find(s => !s.cs_flight_iata && s.dep_time && s.arr_time)
+                   || data.response[0];
+
+      if (!matched || !matched.dep_time || !matched.arr_time) return null;
+
+      const depHHMM = matched.dep_time.slice(11, 16).replace(":", "");
+      const arrHHMM = matched.arr_time.slice(11, 16).replace(":", "");
+      const depDatePart = matched.dep_time.slice(0, 10);
+      const arrDatePart = matched.arr_time.slice(0, 10);
+
+      let arrDisplay = arrHHMM;
+      if (depDatePart !== arrDatePart) {
+        const nextDay = String((parseInt(day, 10) || 1) + 1).padStart(2, "0");
+        arrDisplay = `${arrHHMM}/${nextDay}`;
+      }
+
+      return {
+        flt: `${cleanFlt}/${day}`,
+        dest: (matched.arr_iata || "").toUpperCase(),
+        time: `${depHHMM}-${arrDisplay}`
       };
+    }
 
-      const legs = raw.split("|").map(part => {
-        const p = part.trim().split(/\s+/);
-        return {
-          flt: (p[0] || "").toUpperCase(),
-          dest: (p[1] || "").toUpperCase(),
-          time: p[2] || ""
-        };
-      });
+    async function addManualOption(gIdx) {
+      const count = parseInt(document.getElementById(`leg-count-${gIdx}`).value, 10) || 1;
+      const tag = document.getElementById(`add-type-${gIdx}`).value;
+      const apiKey = document.getElementById("api-key").value.trim();
+      const msgEl = document.getElementById(`add-msg-${gIdx}`);
+      const btnEl = document.getElementById(`add-btn-${gIdx}`);
 
-      groupedData[gIdx].options.push({ isCopied: false, source: tag, counts, legs });
-      groupedData[gIdx].options = sortOptions(groupedData[gIdx].options);
-      document.getElementById(`add-opt-${gIdx}`).value = "";
-      document.getElementById(`add-pax-${gIdx}`).value = "";
-      renderAdminPanel();
-      renderSheet();
+      const inputs = [];
+      for (let i = 1; i <= count; i++) {
+        const flt = document.getElementById(`leg-flt-${gIdx}-${i}`).value.trim().toUpperCase();
+        const day = document.getElementById(`leg-day-${gIdx}-${i}`).value.trim();
+        const manualDest = document.getElementById(`leg-dest-${gIdx}-${i}`).value.trim().toUpperCase();
+        const manualTime = document.getElementById(`leg-time-${gIdx}-${i}`).value.trim();
+        if (!flt || !day) {
+          msgEl.style.color = "#dc2626";
+          msgEl.textContent = `請填妥第 ${i} 程的 Flight No. 及日期。`;
+          return;
+        }
+        inputs.push({ flt, day: day.padStart(2, "0"), manualDest, manualTime });
+      }
+
+      btnEl.disabled = true;
+      msgEl.style.color = "#0f766e";
+      msgEl.textContent = "正在查詢航班目的地及時間...";
+
+      const legs = [];
+      try {
+        for (let i = 0; i < inputs.length; i++) {
+          const item = inputs[i];
+          if (item.manualDest && item.manualTime) {
+            legs.push({
+              flt: `${item.flt}/${item.day}`,
+              dest: item.manualDest,
+              time: item.manualTime
+            });
+            continue;
+          }
+
+          if (!apiKey) {
+            msgEl.style.color = "#dc2626";
+            msgEl.textContent = "未設定 AirLabs API Key，請先在上方填入 Key，或手動填寫 DSTN 及時間。";
+            btnEl.disabled = false;
+            return;
+          }
+
+          const info = await lookupFlightSchedule(item.flt, item.day, apiKey);
+          if (!info) {
+            msgEl.style.color = "#dc2626";
+            msgEl.textContent = `搵唔到 ${item.flt} 嘅航班資料，請檢查航班編號或手動填寫 DSTN 與時間。`;
+            btnEl.disabled = false;
+            return;
+          }
+
+          legs.push({
+            flt: info.flt,
+            dest: item.manualDest || info.dest,
+            time: item.manualTime || info.time
+          });
+        }
+
+        groupedData[gIdx].options.push({
+          isCopied: false,
+          source: tag,
+          counts: null,
+          legs
+        });
+        groupedData[gIdx].options = sortOptions(groupedData[gIdx].options);
+        renderAdminPanel();
+        renderSheet();
+      } catch (err) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "查詢時發生連線錯誤，請稍後再試或手動填寫 DSTN 與時間。";
+      } finally {
+        if (document.getElementById(`add-btn-${gIdx}`)) {
+          document.getElementById(`add-btn-${gIdx}`).disabled = false;
+        }
+      }
     }
 
     async function fetchOnlineSchedules() {
@@ -640,7 +751,7 @@
             g.options.push({
               isCopied: false,
               source: "Next CX Direct",
-              counts: { FCL: 0, CCL: 0, PEY: 0, YCL: 0 },
+              counts: null,
               legs: [{
                 flt: `${nextCX.flight_iata}/${day}`,
                 dest: g.dstn,
@@ -661,7 +772,7 @@
             g.options.push({
               isCopied: false,
               source: "Fastest oneworld",
-              counts: { FCL: 0, CCL: 0, PEY: 0, YCL: 0 },
+              counts: null,
               legs: [{
                 flt: `${fastestOW.flight_iata}/${day}`,
                 dest: g.dstn,
@@ -705,7 +816,6 @@
       `;
       const emptyRowHtml = `<tr>${emptyCellsHtml}</tr>`;
 
-      // 1. 收集所有資料列
       const allRows = [];
 
       groupedData.forEach(g => {
@@ -716,7 +826,7 @@
 
         opts.forEach((opt, optIdx) => {
           const styleClass = opt.isCopied ? "opt-copied" : "opt-extra";
-          const paxText = formatPaxCount(opt.counts);
+          const paxText = formatPaxCount(opt.counts, opt.isCopied);
 
           opt.legs.forEach((leg, legIdx) => {
             const isFirstRowOfGroup = (optIdx === 0 && legIdx === 0);
@@ -740,7 +850,7 @@
                  <td class="col-cls">&nbsp;</td>
                  <td class="col-cls">&nbsp;</td>`;
 
-            const rightPax = (legIdx === 0) ? `<span class="opt-pax">${paxText}</span>` : `<span class="opt-pax"></span>`;
+            const rightPax = (legIdx === 0 && paxText) ? `<span class="opt-pax">${paxText}</span>` : "";
 
             allRows.push(`<tr>
               ${leftCells}
@@ -763,7 +873,6 @@
         });
       });
 
-      // 2. 按每 42 列分頁（不足 42 列自動補空行）
       const pages = [];
       if (allRows.length === 0) {
         const blankPage = [
@@ -783,7 +892,6 @@
         }
       }
 
-      // 3. 為每一頁加上完整頁首（最高 3 列標題）及頁尾（最低兩大格），並自動編排 PAGE
       container.innerHTML = pages.map((pageRows, idx) => {
         const pageNum = idx + 1;
         const pageWord = numberToPageWord(pageNum);
@@ -814,7 +922,7 @@
                     <th class="col-cls">YCL</th>
                     <th class="col-cls">INF</th>
                     <th class="col-cls">NTC</th>
-                    <th class="col-prot">PROTECTION</th>
+                    <th class="col-prot">PROTECTION (NO. OF TRANSFERRED PAX)</th>
                   </tr>
                 </thead>
                 <tbody>
